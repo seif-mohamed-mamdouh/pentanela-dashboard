@@ -278,6 +278,7 @@ export class ShellComponent implements OnInit {
     { path: "/products", icon: "box", label: "Products" },
     { path: "/asin-imports", icon: "search", label: "ASIN imports" },
     { path: "/purchase-orders", icon: "orders", label: "Purchase orders" },
+    { path: "/bulk-invoices", icon: "invoice", label: "Bulk invoices" },
     { path: "/bulk-upload", icon: "upload", label: "Bulk uploads" },
   ];
   readonly sectionTitle = computed(() => {

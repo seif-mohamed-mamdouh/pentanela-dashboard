@@ -1,0 +1,66 @@
+<a class="text-link back-link" routerLink="/bulk-invoices">‹ Bulk invoices</a>
+<header class="page-heading"><div>
+  <h1>Invoice submission<span class="gold-period">.</span></h1>
+  @if (status(); as data) {
+    <p class="page-description">{{ account()?.name || data.submission.vendorCode }} · {{ data.submission.vendorCode }} · {{ data.submission.isSandbox ? 'Sandbox' : 'Production' }}</p>
+  }
+</div><button class="secondary-button" [disabled]="busy()" (click)="refresh()"><app-icon name="refresh" [size]="15" />Refresh status</button></header>
+@if (error()) { <p class="panel inline-error workflow-panel" role="alert">{{ error() }}</p> }
+@if (feedback()) { <p class="panel workflow-panel" role="status">{{ feedback() }}</p> }
+@if (status(); as data) {
+  <section class="panel workflow-panel">
+    <div class="panel-heading"><h2>Submission details</h2></div>
+    <dl class="facts">
+      <div><dt>Invoices queued</dt><dd>{{ data.submission.invoiceCount }}</dd></div>
+      <div><dt>Created</dt><dd>{{ data.submission.createdAtUtc | date:'medium' }}</dd></div>
+      <div><dt>Submission ID</dt><dd class="ref">{{ data.submission.submissionId }}</dd></div>
+      <div><dt>Marketplace</dt><dd>{{ data.submission.marketplaceId }}</dd></div>
+    </dl>
+    @if (detail(); as saved) {
+      <app-invoice-issues [results]="saved.results" />
+      <details class="format-help" (toggle)="showPayload.set($any($event.target).open)">
+        <summary>Submitted invoice data ({{ saved.invoices.length }})</summary>
+        @if (showPayload()) { <pre tabindex="0" aria-label="Submitted invoice JSON">{{ saved.invoices | json }}</pre> }
+      </details>
+    }
+  </section>
+  <section class="panel workflow-panel"><div class="panel-heading"><div><h2>Amazon requests</h2>
+    @if (processing() && !error()) { <p class="muted">Status updates automatically while requests are processing.</p> }
+  </div>
+  @if (retryable() && account()?.isActive && !error()) {
+    <button class="secondary-button" type="button" (click)="retry()" [disabled]="busy()">Retry eligible requests</button>
+  }</div>
+    @for (row of data.requests; track row.requestId) {
+      <article class="request">
+        <div class="request-heading"><h3>Request {{ $index + 1 }}</h3>
+          <span class="status-tag" [class.tag-green]="row.status === 'ValidationSucceeded'"
+            [class.tag-blue]="row.status === 'Queued' || row.status === 'Sending' || row.status === 'Accepted'"
+            [class.tag-neutral]="row.status === 'Split'">{{ label(row.status) }}</span></div>
+        <p class="invoice-numbers"><strong>Invoices</strong> {{ row.invoiceNumbers.join(', ') }}</p>
+        @if (guidance(row); as note) { <p class="muted">{{ note }}</p> }
+        @if (row.nextCheckAtUtc) { <p class="muted">{{ row.status === 'RetryAvailable' ? 'Retry available from' : 'Next worker check' }} {{ row.nextCheckAtUtc | date:'medium' }}</p> }
+        @if (row.amazonTransactionId) { <p class="muted">Amazon transaction <code>{{ row.amazonTransactionId }}</code> {{ row.amazonTransactionStatus }}</p> }
+        <details class="format-help"><summary>Request details and Amazon responses</summary>
+          <p>Request ID <code>{{ row.requestId }}</code></p>
+          @if (row.splitFromRequestId) { <p>Split from <code>{{ row.splitFromRequestId }}</code></p> }
+          @if (row.submittedAtUtc) { <p>Submitted {{ row.submittedAtUtc | date:'medium' }}</p> }
+          @for (attempt of row.submitAttempts; track $index) {
+            <div class="attempt"><strong>Submission attempt {{ $index + 1 }}</strong>
+              <p>{{ attempt.checkedAtUtc | date:'medium' }} · {{ attempt.outcome }} @if (attempt.httpStatus) { · HTTP {{ attempt.httpStatus }} }</p>
+              @if (attempt.requestId) { <p>Amazon request ID <code>{{ attempt.requestId }}</code></p> }
+              @for (issue of attempt.errors; track $index) { <p><b>{{ issue.code }}</b> {{ issue.message }} {{ issue.details }}</p> }
+            </div>
+          }
+          @if (row.latestStatusCheck; as check) {
+            <div class="attempt"><strong>Latest transaction check</strong>
+              <p>{{ check.checkedAtUtc | date:'medium' }} · {{ check.outcome }} @if (check.httpStatus) { · HTTP {{ check.httpStatus }} }</p>
+              @if (check.requestId) { <p>Amazon request ID <code>{{ check.requestId }}</code></p> }
+              @for (issue of check.errors; track $index) { <p><b>{{ issue.code }}</b> {{ issue.message }} {{ issue.details }}</p> }
+            </div>
+          }
+          @if (!row.submitAttempts.length && !row.latestStatusCheck) { <p>No Amazon response recorded yet.</p> }
+        </details>
+      </article>
+    }
+  </section>
+} @else if (busy()) { <p class="panel muted" role="status">Loading submission…</p> }

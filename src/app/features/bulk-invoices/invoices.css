@@ -1,0 +1,42 @@
+:host { display: block; min-width: 0; }
+.scope-panel { display: flex; align-items: end; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+.scope-panel .form-field { flex: 0 1 360px; }
+.scope-panel .muted { padding-bottom: 10px; }
+.muted, .format-help p { color: var(--muted); font-size: 13px; }
+.panel-heading { flex-wrap: wrap; }
+.mode-switch { display: inline-flex; padding: 3px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--color-brand-soft); }
+.mode-switch button { min-height: 38px; padding: 6px 14px; border: 0; border-radius: 5px; color: var(--muted); font-weight: 600; }
+.mode-switch button[aria-pressed=true] { background: var(--surface); color: var(--blue); box-shadow: 0 1px 3px #20384c25; }
+summary { width: fit-content; cursor: pointer; color: var(--blue); font-weight: 600; }
+.format-help { margin-top: 14px; font-size: 13px; overflow-wrap: anywhere; }
+.format-help p, .format-help pre, .format-help table { margin-top: 8px; }
+.format-help pre, .issue-list, .invoice-preview { max-height: 19rem; overflow: auto; }
+.format-help pre { background: var(--color-brand-soft); border-radius: 6px; padding: 12px; font-size: 12px; white-space: pre-wrap; }
+.batch-summary { margin: 12px 0 6px; font-size: 16px; }
+.batch-summary strong { color: var(--blue); }
+.issue-list { margin-top: 12px; border-inline-start: 3px solid var(--gold); background: #fff9eb; padding: 2px 14px; }
+.issue-row { padding: 10px 0; overflow-wrap: anywhere; font-size: 13px; }
+.issue-row ul { list-style: disc; padding-inline-start: 18px; }
+.issue-row code { font-size: 12px; }
+table { min-width: 520px; }
+.invoice-preview table { min-width: 260px; }
+.ref { display: block; color: var(--muted); font-family: monospace; overflow-wrap: anywhere; }
+.state-list { display: flex; flex-direction: column; align-items: flex-start; }
+.inline-error { padding: 12px 0; }
+.panel.inline-error { padding: 16px 20px; }
+.back-link { margin-bottom: 12px; }
+.facts { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr)); }
+.facts dt { color: var(--muted); font-size: 12px; }
+.facts dd { font-size: 14px; font-weight: 600; margin: 4px 0 0; }
+.request { border-top: 1px solid var(--line); padding: 16px 0; overflow-wrap: anywhere; }
+.request-heading, .action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.request > p, .attempt p { margin-top: 6px; font-size: 13px; }
+.request-heading h3 { font-size: 15px; }
+.attempt { border-inline-start: 2px solid var(--line); padding-inline-start: 12px; margin-top: 12px; }
+.access-panel > p, .access-panel > .form-field, .access-panel > .action-row { margin-top: 14px; }
+.access-panel .form-field { max-width: 360px; }
+@media (max-width: 600px) {
+  .scope-panel { align-items: start; gap: 9px; }
+  .scope-panel .muted { padding: 0; }
+  .panel-heading { gap: 12px; }
+}

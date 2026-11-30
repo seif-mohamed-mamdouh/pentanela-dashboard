@@ -1,0 +1,1 @@
+invoiceNumber,invoiceDate,remitToParty,shipFromParty,billToParty,invoiceTotal.amount,invoiceTotal.currencyCode,taxTotals,items

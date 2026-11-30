@@ -85,6 +85,16 @@ export const routes: Routes = [
         },
       },
       {
+        path: "bulk-invoices",
+        title: "Bulk invoices | Pentanela",
+        loadComponent: () => import("./features/bulk-invoices/invoices.component").then(c => c.InvoicesComponent),
+      },
+      {
+        path: "bulk-invoices/:submissionId",
+        title: "Invoice submission | Pentanela",
+        loadComponent: () => import("./features/bulk-invoices/submission.component").then(c => c.SubmissionComponent),
+      },
+      {
         path: "bulk-upload",
         title: "Bulk uploads | Pentanela",
         loadComponent: records,

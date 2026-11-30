@@ -1,0 +1,77 @@
+<section class="panel workflow-panel" aria-labelledby="batch-heading">
+  <div class="panel-heading">
+    <h2 id="batch-heading">{{ receipt() ? 'Submission result' : preview() ? 'Review batch' : 'New invoice batch' }}</h2>
+    <app-icon [name]="receipt()?.submissionId ? 'check' : 'invoice'" [size]="22" />
+  </div>
+
+    <div [hidden]="!!preview()">
+      <div class="mode-switch" role="group" aria-label="Invoice source">
+        <button type="button" [attr.aria-pressed]="mode() === 'file'" [disabled]="busy()" (click)="mode.set('file'); error.set('')">Upload file</button>
+        <button type="button" [attr.aria-pressed]="mode() === 'json'" [disabled]="busy()" (click)="mode.set('json'); error.set('')">Paste JSON</button>
+      </div>
+      <fieldset [disabled]="busy()">
+        <div [hidden]="mode() !== 'file'">
+          <div class="form-field"><label for="invoice-file">Invoice file</label>
+            <input #fileInput id="invoice-file" type="file" accept=".xlsx,.csv,.json" aria-describedby="file-hint" (change)="selectFile($event)">
+            <small id="file-hint">Excel (.xlsx), CSV or JSON · Up to 4 MiB and 500 invoices.</small>
+          </div>
+          <details class="format-help"><summary>How to format your file</summary>
+            <p>For Excel or CSV, use one invoice per row and Amazon field names as headers, including <code>invoiceNumber</code>.
+              The importer reads the first worksheet. Keep identifiers as text and use dates with a time zone.</p>
+            <p>Use dotted headers such as <code>invoiceTotal.amount</code> and <code>invoiceTotal.currencyCode</code>.
+              Enter <code>items</code> and other arrays as JSON within a cell. For JSON files, use an invoice array or an object containing that array in its <code>invoices</code> field.</p>
+            <a class="text-link mt-2" href="/templates/direct-fulfillment-invoices.csv" download>Download CSV headers</a>
+          </details>
+        </div>
+        <div [hidden]="mode() !== 'json'">
+          <div class="form-field"><label for="invoice-json">Invoice JSON</label>
+            <textarea id="invoice-json" rows="6" spellcheck="false" aria-describedby="json-hint" [value]="json()" (input)="json.set($any($event.target).value); error.set('')"></textarea>
+            <small id="json-hint">Paste an array of up to 500 Amazon invoice objects, or wrap the array in an object with an <code>invoices</code> field.</small>
+          </div>
+        </div>
+      </fieldset>
+      <button class="primary-button mt-4" type="button" [disabled]="!canPreview()" (click)="validate()">
+        <app-icon name="eye" [size]="16" />{{ busy() ? 'Validating…' : 'Preview invoices' }}
+      </button>
+    </div>
+
+  @if (receipt(); as result) {
+    <p class="batch-summary" role="status"><strong>{{ result.queuedCount }} queued</strong> · {{ skipped() }} skipped</p>
+    @if (result.submissionId) {
+      <p class="muted">You can reopen this submission from history while the server processes it.</p>
+    } @else {
+      <p class="muted">The invoices failed the final validation. Review the issues and update your source.</p>
+    }
+    <app-invoice-issues [results]="results()" />
+    <div class="action-row mt-4">
+      @if (result.submissionId) {
+        <a class="primary-button" [routerLink]="['/bulk-invoices', result.submissionId]">View submission <app-icon name="arrow" [size]="16" /></a>
+        <button class="secondary-button" type="button" (click)="newBatch(); fileInput.value = ''">Start another batch</button>
+      } @else { <button class="secondary-button" type="button" (click)="edit()">Return to source</button> }
+    </div>
+  } @else if (preview(); as batch) {
+    <p class="muted">{{ mode() === 'file' ? file()?.name : 'Pasted JSON' }} · {{ account().name || account().vendorCode }}</p>
+    <p class="batch-summary" role="status"><strong>{{ batch.invoices.length }} ready to queue</strong> · {{ skipped() }} with issues</p>
+    @if (skipped()) { <p class="muted">Invoices with issues will be skipped. You can update the source and preview it again.</p> }
+    <app-invoice-issues [results]="results()" />
+    @if (batch.invoices.length) {
+      <details class="format-help"><summary>Invoices ready to queue ({{ batch.invoices.length }})</summary>
+        <div class="table-scroller invoice-preview" role="region" aria-label="Valid invoice amounts" tabindex="0">
+          <table><thead><tr><th scope="col">Invoice number</th><th scope="col">Total</th></tr></thead><tbody>
+            @for (invoice of batch.invoices; track invoice.invoiceNumber) {
+              <tr><td>{{ invoice.invoiceNumber }}</td><td>{{ invoice.invoiceTotal.amount }} {{ invoice.invoiceTotal.currencyCode }}</td></tr>
+            }
+          </tbody></table>
+        </div>
+      </details>
+    }
+    <div class="action-row mt-4">
+      @if (batch.invoices.length && !needsPreview()) {
+        <button class="primary-button" type="button" [disabled]="busy()" (click)="submit()">
+          {{ busy() ? 'Queueing…' : 'Queue ' + batch.invoices.length + (batch.invoices.length === 1 ? ' invoice' : ' invoices') }}</button>
+      }
+      <button class="secondary-button" type="button" [disabled]="busy()" (click)="edit()">Return to source</button>
+    </div>
+  }
+  @if (error()) { <p class="inline-error" role="alert">{{ error() }}</p> }
+</section>
