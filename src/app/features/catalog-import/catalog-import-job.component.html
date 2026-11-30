@@ -8,7 +8,7 @@
       </p>
     }
   </div>
-  <a class="secondary-button" routerLink="/asin-imports">New import</a>
+  <a class="secondary-button" routerLink="/asin-imports">All imports</a>
 </header>
 
 <section class="panel" aria-labelledby="import-progress-heading">
@@ -45,7 +45,7 @@
       <span><strong>{{ currentJob.pending | number }}</strong> pending</span>
     </div>
     @if (!finished()) {
-      <p class="catalog-help">The import continues in the background. Bookmark this page to check its progress later.</p>
+      <p class="catalog-help">You can close this tab. Reopen this workbook from ASIN imports to check its progress.</p>
     }
   }
 </section>
@@ -69,9 +69,7 @@
     @if (downloadError()) {
       <p class="inline-error catalog-error" role="alert">{{ downloadError() }}</p>
     }
-    <label class="check-field"><input type="checkbox" [checked]="includeLivePrice()" [disabled]="downloading()"
-      (change)="setLivePrices($any($event.target).checked)">Include live storefront prices in the preview and Excel download</label>
-    @if (includeLivePrice()) { <p class="catalog-help">Prices are checked when results are read. Large downloads can take longer.</p> }
+    @if (!currentJob.includeLivePrice) { <p class="catalog-help">This workbook was imported without saved prices. Prices are checked as results are read.</p> }
 
     @if (previewLoading()) {
       <p class="catalog-help" role="status">Loading the results preview…</p>
@@ -88,7 +86,7 @@
             <tr>
               <th scope="col">ASIN</th>
               <th scope="col">Product</th>
-              @if (includeLivePrice()) { <th scope="col">Storefront price</th> }
+              <th scope="col">Storefront price</th>
               <th scope="col">Workbook row</th>
               <th scope="col">Outcome</th>
             </tr>
@@ -106,7 +104,7 @@
                     <span>{{ item.product?.title || '—' }}</span>
                   </div>
                 </td>
-                @if (includeLivePrice()) { <td><app-catalog-price [price]="item.product?.livePrice" /></td> }
+                <td><app-catalog-price [price]="item.product?.livePrice" /></td>
                 <td>{{ item.worksheet }} · row {{ item.rowNumber | number }}</td>
                 <td>
                   <span class="status-tag" [class.tag-green]="item.status === 'Successful'"

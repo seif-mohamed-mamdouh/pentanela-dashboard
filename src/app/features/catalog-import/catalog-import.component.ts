@@ -8,13 +8,14 @@ import { VendorContextService } from '../../core/state/vendor-context.service';
 import { IconComponent } from '../../shared/icon.component';
 import { CatalogImportApiService, catalogImportError } from './catalog-import-api.service';
 import { CatalogBrowserComponent } from './catalog-browser.component';
+import { CatalogImportHistoryComponent } from './catalog-import-history.component';
 import { catalogMarketplace } from './catalog-marketplaces';
 
 const maxFileSize = 10 * 1024 * 1024;
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent, CatalogBrowserComponent],
+  imports: [FormsModule, RouterLink, IconComponent, CatalogBrowserComponent, CatalogImportHistoryComponent],
   templateUrl: './catalog-import.component.html',
   styleUrl: './catalog-import.css',
 })

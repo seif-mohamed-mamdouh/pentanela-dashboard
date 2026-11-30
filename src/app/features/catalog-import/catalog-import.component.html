@@ -68,9 +68,11 @@
           <app-icon name="upload" [size]="17" />{{ uploading() ? 'Uploading workbook…' : 'Start import' }}
         </button>
         <p class="catalog-note"><app-icon name="info" [size]="17" />
-          <span>You can include live storefront prices when previewing or downloading the import results.</span>
+          <span>Each import checks storefront prices for matched ASINs. You can close this tab after upload and return to Your imports for progress and results.</span>
         </p>
       </fieldset>
     </form>
   }
 </section>
+
+<app-catalog-import-history />

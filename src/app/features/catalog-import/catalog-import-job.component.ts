@@ -41,7 +41,6 @@ export class CatalogImportJobComponent implements OnInit {
   readonly downloading = signal(false);
   readonly downloadError = signal('');
   readonly collected = signal(0);
-  readonly includeLivePrice = signal(false);
   readonly finished = computed(() => {
     const job = this.job();
     return job !== null && isFinished(job.status);
@@ -62,7 +61,6 @@ export class CatalogImportJobComponent implements OnInit {
       distinctUntilChanged(),
       switchMap(jobId => {
         this.cancelDownload.next();
-        this.includeLivePrice.set(false);
         this.job.set(null);
         this.previewItems.set([]);
         this.previewError.set('');
@@ -72,7 +70,7 @@ export class CatalogImportJobComponent implements OnInit {
           switchMap(() => this.poll(jobId)),
           switchMap(job => isFinished(job.status) ? this.previewRefresh.pipe(
             startWith(undefined),
-            switchMap(() => this.loadPreview(jobId)),
+            switchMap(() => this.loadPreview(job)),
           ) : EMPTY),
         );
       }),
@@ -88,13 +86,6 @@ export class CatalogImportJobComponent implements OnInit {
     this.previewRefresh.next();
   }
 
-  setLivePrices(enabled: boolean): void {
-    this.includeLivePrice.set(enabled);
-    this.previewItems.set([]);
-    this.downloadError.set('');
-    this.refreshPreview();
-  }
-
   stopDownload(): void { this.cancelDownload.next(); }
 
   download(): void {
@@ -106,16 +97,15 @@ export class CatalogImportJobComponent implements OnInit {
     this.collected.set(0);
     const accountName = this.vendorName() ?? job.accountId;
     const marketplace = this.marketplace();
-    const priced = this.includeLivePrice();
-    this.api.resultPages(job, priced).pipe(
+    this.api.resultPages(job).pipe(
       reduce((rows, page) => {
-        rows.push(...page.items.map(item => workbookRow(item, priced)));
+        rows.push(...page.items.map(workbookRow));
         this.collected.set(rows.length);
         return rows;
       }, [] as CatalogWorkbookRow[]),
       switchMap(rows => {
         if (rows.length !== job.total) throw new Error('The import returned an incomplete set of rows.');
-        return createCatalogWorkbook(rows, job, accountName, marketplace, priced);
+        return createCatalogWorkbook(rows, job, accountName, marketplace);
       }),
       takeUntil(this.cancelDownload),
       takeUntilDestroyed(this.destroyRef),
@@ -144,10 +134,10 @@ export class CatalogImportJobComponent implements OnInit {
     );
   }
 
-  private loadPreview(jobId: string) {
+  private loadPreview(job: CatalogImportJob) {
     this.previewLoading.set(true);
     this.previewError.set('');
-    return this.api.items(jobId, 0, 20, this.includeLivePrice()).pipe(
+    return this.api.items(job).pipe(
       map(page => page.items),
       catchError(error => {
         this.previewError.set(catalogImportError(error, 'The results preview could not be loaded.'));

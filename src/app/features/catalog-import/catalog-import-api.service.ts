@@ -19,7 +19,15 @@ export interface CatalogImportJob {
   failed: number;
   skipped: number;
   createdAtUtc: string;
+  includeLivePrice: boolean;
   error?: string | null;
+}
+
+export interface CatalogImportHistory {
+  items: (Pick<CatalogImportJob, 'jobId' | 'accountId' | 'status' | 'createdAtUtc' | 'total' | 'pending'> & {
+    fileName: string | null;
+  })[];
+  hasMore: boolean;
 }
 
 export interface CatalogImportItem {
@@ -83,23 +91,29 @@ export class CatalogImportApiService {
     form.append('File', file);
     form.append('AccountId', accountId);
     form.append('Marketplace', marketplace);
+    form.append('IncludeLivePrice', 'true');
     return this.http.post<CatalogImportJob>(`${importPath}/excel`, form);
+  }
+
+  history(skip: number, pageSize: number) {
+    return this.http.get<CatalogImportHistory>(`${importPath}/jobs`, { params: { skip, pageSize }, cache: 'no-store', timeout: 20_000 });
   }
 
   status(jobId: string): Observable<CatalogImportJob> {
     return this.http.get<CatalogImportJob>(jobPath(jobId), { cache: 'no-store', timeout: 20_000 });
   }
 
-  items(jobId: string, after = 0, pageSize = 20, includeLivePrice = false): Observable<CatalogImportPage> {
+  items(job: CatalogImportJob, after = 0, pageSize = 20): Observable<CatalogImportPage> {
     let params = new HttpParams().set('after', after).set('pageSize', pageSize);
-    if (includeLivePrice) params = params.set('includeLivePrice', true);
-    return this.http.get<CatalogImportPage>(`${jobPath(jobId)}/items`, {
+    // Jobs created before background pricing use the existing priced items endpoint.
+    if (!job.includeLivePrice) params = params.set('includeLivePrice', true);
+    return this.http.get<CatalogImportPage>(`${jobPath(job.jobId)}/items`, {
       params, cache: 'no-store', timeout: 30_000,
     });
   }
 
-  resultPages(job: CatalogImportJob, includeLivePrice = false): Observable<CatalogImportPage> {
-    const fetchPage = (after: number) => this.items(job.jobId, after, includeLivePrice ? 20 : 100, includeLivePrice).pipe(
+  resultPages(job: CatalogImportJob): Observable<CatalogImportPage> {
+    const fetchPage = (after: number) => this.items(job, after, job.includeLivePrice ? 100 : 20).pipe(
       tap(page => {
         const next = page.nextAfter;
         if (page.jobId !== job.jobId || !isFinished(page.status) ||
@@ -127,7 +141,7 @@ export function catalogImportError(error: unknown, fallback: string): string {
       case 'AccountUnavailable':
         return 'Choose an active vendor account in the matching marketplace that you have Catalog access to.';
       case 'ImportJobNotFound':
-        return 'This import is unavailable. Sign in as the original uploader and open the import link again.';
+        return 'This import is unavailable. Sign in as the original uploader to view your import history.';
     }
     if (error.status === 413) return 'The server rejected the workbook size. Try a smaller .xlsx file.';
   }

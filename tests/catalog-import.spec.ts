@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import writeXlsxFile from 'write-excel-file/node';
 import { mockApi, vendors } from './fixtures';
@@ -10,7 +10,7 @@ const account = { ...vendors[0], id: '8211e665-f4a1-42e2-bc5c-02fac779c0d3', mar
 const job = {
   jobId, accountId: account.id, marketplaceId: account.marketplaceId, isSandbox: false,
   status: 'Queued', total: 1, pending: 1, successful: 0, failed: 0, skipped: 0,
-  createdAtUtc: '2026-11-19T18:00:00Z',
+  createdAtUtc: '2026-11-19T18:00:00Z', includeLivePrice: true,
 };
 const jobPath = `${endpoint}/jobs/${jobId}`;
 const xlsxMimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/vendor-accounts', route => route.fulfill({ json: [account] }));
 });
 
-test('uploads the workbook for the working account and resumes its background job', async ({ page }) => {
+test('one upload starts pricing and a fresh tab can resume the job from history', async ({ page, context }) => {
   await page.clock.install();
   let uploads = 0;
   let statusChecks = 0;
@@ -33,9 +33,10 @@ test('uploads the workbook for the working account and resumes its background jo
     expect(body).toContain('name="File"; filename="competitors.xlsx"');
     expect(body).toContain(`name="AccountId"\r\n\r\n${account.id}`);
     expect(body).toContain('name="Marketplace"\r\n\r\nEG');
+    expect(body).toContain('name="IncludeLivePrice"\r\n\r\ntrue');
     await route.fulfill({ status: 202, headers: { Location: jobPath }, json: job });
   });
-  await page.route(`**${jobPath}`, async route => {
+  const serveStatus = async (route: Route) => {
     statusChecks++;
     if (statusChecks === 2) {
       await route.fulfill({ status: 503, json: {} });
@@ -45,12 +46,8 @@ test('uploads the workbook for the working account and resumes its background jo
     await route.fulfill({ json: {
       ...job, status, pending: status === 'Completed' ? 0 : 1, successful: status === 'Completed' ? 1 : 0,
     } });
-  });
-  await page.route(`**${jobPath}/items?*`, route => route.fulfill({ json: {
-    jobId, status: 'Completed', nextAfter: null,
-    items: [{ inputNumber: 1, asin: '0123456789', worksheet: 'Competitors', rowNumber: 2, status: 'Successful',
-      product: { title: 'Ceramic serving bowl' } }],
-  } }));
+  };
+  await page.route(`**${jobPath}`, serveStatus);
 
   await page.goto('/dashboard');
   await page.getByRole('link', { name: 'ASIN imports', exact: true }).click();
@@ -77,11 +74,31 @@ test('uploads the workbook for the working account and resumes its background jo
   await expect(page.getByRole('alert')).toContainText('The import status could not be loaded.');
   await page.getByRole('button', { name: 'Retry status check' }).click();
   await expect(page.getByText('Running', { exact: true })).toBeVisible();
-  await page.reload();
-  await expect(page.getByText('Completed', { exact: true })).toBeVisible();
-  await expect(page.getByText('Ceramic serving bowl')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Download Excel' })).toBeEnabled();
-  await page.clock.runFor(10_000);
+  await page.close();
+  const reopened = await context.newPage();
+  await reopened.clock.install();
+  await mockApi(reopened);
+  await reopened.route(`**${endpoint}/jobs?*`, route => route.fulfill({ json: {
+    items: [{ ...job, status: 'Completed', pending: 0, fileName: 'competitors.xlsx' }], hasMore: false,
+  } }));
+  await reopened.route(`**${jobPath}`, serveStatus);
+  let previews = 0;
+  await reopened.route(`**${jobPath}/items?*`, route => {
+    previews++;
+    expect(new URL(route.request().url()).searchParams.has('includeLivePrice')).toBe(false);
+    return route.fulfill({ json: { jobId, status: 'Completed', nextAfter: null, items: [{
+      inputNumber: 1, asin: '0123456789', worksheet: 'Competitors', rowNumber: 2, status: 'Successful',
+      product: { title: 'Ceramic serving bowl', livePrice: { status: 'Available', amount: 125, currency: 'EGP' } },
+    }] } });
+  });
+  await reopened.goto('/asin-imports');
+  await reopened.getByRole('link', { name: 'competitors.xlsx' }).click();
+  await expect(reopened.getByText('Completed', { exact: true })).toBeVisible();
+  await expect(reopened.getByText('Ceramic serving bowl')).toBeVisible();
+  await expect(reopened.getByRole('cell', { name: /125\.00/ })).toBeVisible();
+  await expect(reopened.getByRole('button', { name: 'Download Excel' })).toBeEnabled();
+  await reopened.clock.runFor(10_000);
+  expect(previews).toBe(1);
   expect(statusChecks).toBe(4);
   expect(uploads).toBe(1);
 });

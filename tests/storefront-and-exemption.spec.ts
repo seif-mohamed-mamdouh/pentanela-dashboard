@@ -82,6 +82,7 @@ test('reads storefront prices on all three catalog browsing routes', async ({ pa
   const base = '/api/amazon/catalog';
   await page.route('**' + base + '/**', route => {
     const { pathname, searchParams } = new URL(route.request().url());
+    if (pathname.endsWith('/bulk-import/jobs')) return route.fallback();
     expect(searchParams.get('includeLivePrice')).toBe('true');
     expect(searchParams.get('marketplace')).toBe('EG');
     if (pathname.endsWith('/products')) {
@@ -120,7 +121,7 @@ test('reads storefront prices on all three catalog browsing routes', async ({ pa
   await expect(result).toHaveCount(0);
 });
 
-test('priced preview and export follow 20-row pages through the final cursor', async ({ page }, testInfo) => {
+test('older imports automatically request priced 20-row pages through the final cursor', async ({ page }, testInfo) => {
   const jobId = '7cd28d83-1055-4524-8372-d7c42631e2e8';
   const jobPath = '/api/amazon/catalog/bulk-import/jobs/' + jobId;
   const pricedRequests: number[] = [];
@@ -140,7 +141,6 @@ test('priced preview and export follow 20-row pages through the final cursor', a
     return route.fulfill({ json: { jobId, status: 'Completed', items, nextAfter: after === 0 ? 20 : null } });
   });
   await page.goto('/asin-imports/' + jobId);
-  await page.getByLabel('Include live storefront prices').check();
   await expect(page.getByRole('region', { name: 'ASIN results preview' })).toContainText('No offer available');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download Excel' }).click();

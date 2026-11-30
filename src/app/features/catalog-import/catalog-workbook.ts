@@ -32,7 +32,7 @@ export function primaryImageUrl(item: CatalogImportItem): string | null {
     item.product?.images?.map(image => httpsImageUrl(image.link)).find(Boolean) ?? null;
 }
 
-export function workbookRow(item: CatalogImportItem, includeLivePrice: boolean): CatalogWorkbookRow {
+export function workbookRow(item: CatalogImportItem): CatalogWorkbookRow {
   const image = primaryImageUrl(item);
   const additional = new Set(item.product?.images?.map(value => httpsImageUrl(value.link)));
   additional.delete(null);
@@ -48,16 +48,14 @@ export function workbookRow(item: CatalogImportItem, includeLivePrice: boolean):
     item.errorCode ?? null,
     item.error ?? null,
   ];
-  if (includeLivePrice) {
-    const price = item.product?.livePrice;
-    row.push(price?.status === 'Available' ? price.amount ?? null : null, price?.currency ?? null,
-      price?.status ?? null, price?.sourceUrl ?? null, price?.checkedAtUtc ?? null);
-  }
+  const price = item.product?.livePrice;
+  row.push(price?.status === 'Available' ? price.amount ?? null : null, price?.currency ?? null,
+    price?.status ?? null, price?.sourceUrl ?? null, price?.checkedAtUtc ?? null);
   return row;
 }
 
 export async function createCatalogWorkbook(
-  rows: CatalogWorkbookRow[], job: CatalogImportJob, accountName: string, marketplace: string, includeLivePrice: boolean,
+  rows: CatalogWorkbookRow[], job: CatalogImportJob, accountName: string, marketplace: string,
 ): Promise<Blob> {
   const { default: writeXlsxFile } = await import('write-excel-file/browser');
   const header = (labels: string[]) => labels.map(value => ({
@@ -68,10 +66,10 @@ export async function createCatalogWorkbook(
     {
       sheet: 'ASIN results',
       stickyRowsCount: 1,
-      columns: [16, 60, 48, 48, 26, 13, 16, 26, 60, ...(includeLivePrice ? [18, 14, 24, 50, 30] : [])].map(width => ({ width })),
+      columns: [16, 60, 48, 48, 26, 13, 16, 26, 60, 18, 14, 24, 50, 30].map(width => ({ width })),
       data: [
         header(['ASIN', 'Title', 'Main image URL', 'Additional image URLs', 'Worksheet', 'Excel row', 'Status', 'Error code', 'Details',
-          ...(includeLivePrice ? ['Storefront price', 'Currency', 'Price status', 'Price source URL', 'Price checked at (UTC)'] : [])]),
+          'Storefront price', 'Currency', 'Price status', 'Price source URL', 'Price checked at (UTC)']),
         ...rows,
       ],
     },
@@ -86,7 +84,7 @@ export async function createCatalogWorkbook(
         ['Submitted at (UTC)', job.createdAtUtc],
         ['Import status', job.status],
         ['Job reference', job.jobId],
-        ['Live storefront prices requested', includeLivePrice ? 'Yes' : 'No'],
+        ['Storefront prices checked', job.includeLivePrice ? 'During import' : 'When results were read'],
       ],
     },
   ]).toBlob();

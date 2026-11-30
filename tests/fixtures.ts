@@ -83,6 +83,7 @@ export async function mockApi(page: Page, role = "Admin") {
       body = {};
     else if (url.pathname === "/api/auth/users") body = [user];
     else if (url.pathname === "/api/vendor-accounts") body = vendors;
+      else if (url.pathname === '/api/amazon/catalog/bulk-import/jobs') body = { items: [], hasMore: false };
     else if (url.pathname === "/api/dashboard/summary") body = summary;
     else if (url.pathname === '/api/amazon-credentials/status') body = { hasConfiguredCredentials:true };
     else if (url.pathname === '/api/amazon-credentials') body = credential;
