@@ -5,6 +5,7 @@ const paths: Record<string, string> = {
     "M3 21V7l9-4 9 4v14 M8 21v-5h8v5 M7 9h2 M15 9h2 M7 12h2 M15 12h2 M1 21h22",
   box: "m12 3 9 5v9l-9 5-9-5V8z M3 8l9 5 9-5 M12 13v9 M7.5 5.5l9 5",
   orders: "M8 3H5v18h14V3h-3 M8 2h8v4H8z M8 10h8 M8 14h8 M8 18h4",
+  inventory: "M3 20V8l9-5 9 5v12H3z M7 20v-8h10v8 M7 15h10 M7 18h10",
   invoice: "M5 3l2 1.5L9 3l3 1.5L15 3l2 1.5L19 3v18l-2-1.5-2 1.5-3-1.5L9 21l-2-1.5L5 21z M8 8h8 M8 12h8 M8 16h4",
   upload: "M12 16V3 m-5 5 5-5 5 5 M4 16v5h16v-5",
   users:

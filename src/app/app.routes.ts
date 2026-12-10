@@ -28,6 +28,7 @@ export const routes: Routes = [
       },
       {
         path: "vendor-accounts",
+        canActivate: [adminGuard],
         title: "Vendor accounts | Pentanela",
         loadComponent: () =>
           import("./features/vendor-accounts/vendor-accounts.component").then(
@@ -36,6 +37,7 @@ export const routes: Routes = [
       },
       {
         path: "integration",
+        canActivate: [adminGuard],
         title: "Amazon connection | Pentanela",
         loadComponent: () =>
           import("./features/integration/integration.component").then(
@@ -81,8 +83,23 @@ export const routes: Routes = [
         data: {
           kind: "orders",
           title: "Purchase orders",
-          description: "Keep track of orders and their recorded progress.",
+          description: "Sync Amazon purchase orders and track line acknowledgments.",
         },
+      },
+      {
+        path: "inventory",
+        title: "Inventory comparison | Pentanela",
+        loadComponent: () => import("./features/inventory/inventory.component").then(c => c.InventoryComponent),
+      },
+      {
+        path: "sales-alerts",
+        title: "Selling price alerts | Pentanela",
+        loadComponent: () => import("./features/sales-alerts/sales-alerts.component").then(c => c.SalesAlertsComponent),
+      },
+      {
+        path: "my-account",
+        title: "My account | Pentanela",
+        loadComponent: () => import("./features/auth/my-account.component").then(c => c.MyAccountComponent),
       },
       {
         path: "bulk-invoices",

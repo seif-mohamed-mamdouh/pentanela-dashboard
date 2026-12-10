@@ -1,36 +1,92 @@
-import { Component, DestroyRef, OnInit, inject, input, output, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { OperationsApiService } from '../../core/services/operations-api.service';
-import { PurchaseOrderDto, AcknowledgeItemRequest } from '../../core/models/api.models';
-import { NoticeService } from '../../core/state/notice.service';
+import { VendorAccountsService } from '../../core/services/vendor-accounts.service';
+import { AcknowledgeItemRequest, OrderAcknowledgement, PurchaseOrderDto, PurchaseOrderItemDto } from '../../core/models/api.models';
 import { apiError } from '../../core/utils/api-error';
 
-@Component({ standalone: true, selector: 'app-order-detail', imports: [FormsModule, DatePipe], template: `
-<section class="panel workflow-panel" aria-labelledby="order-detail-heading" [attr.aria-busy]="busy()">
- <div class="panel-heading"><h2 id="order-detail-heading">Purchase order details</h2><button class="secondary-button" type="button" (click)="closed.emit()" [disabled]="busy()">Close</button></div>
- @if (error()) { <p class="inline-error" role="alert">{{ error() }}</p> }
- @if (loading()) { <div class="skeleton list-skeleton" role="status" aria-label="Loading purchase order"></div> }
- @if (order(); as o) {
-  <h3>{{ o.amazonOrderNumber }}</h3><dl class="details-list"><div><dt>Vendor account</dt><dd>{{ o.vendorAccountName }}</dd></div><div><dt>Status / value</dt><dd>{{ o.orderStatus }} / {{ o.totalAmount }} {{ o.currency }}</dd></div><div><dt>Delivery window</dt><dd>{{ (o.windowStartDateUtc | date:'mediumDate') || 'Not set' }} to {{ (o.windowEndDateUtc | date:'mediumDate') || 'Not set' }}</dd></div><div><dt>Acknowledged</dt><dd>{{ (o.acknowledgedAtUtc | date:'medium') || 'Not yet' }}</dd></div></dl>
-  <p class="section-note">Acknowledgments are saved to the workspace. This endpoint does not send an acknowledgment to Amazon.</p>
-  <form #ackForm="ngForm" (ngSubmit)="save()"><fieldset [disabled]="busy() || o.orderStatus !== 'New'"><div class="order-lines">
-   @for (item of o.items || []; track item.id; let i = $index) { <div class="order-line"><h3>{{ item.title }} <span class="muted">{{ item.sku }}</span></h3><p class="muted">{{ item.orderedQuantity }} ordered · {{ item.unitCost }} {{ item.currency }} each</p><div class="form-grid">
-    <label class="form-field">Response for {{ item.sku }}<select [name]="'status' + i" [(ngModel)]="items[i].status" (ngModelChange)="statusChanged(i)"><option>Accepted</option><option>Rejected</option><option>Backordered</option></select></label>
-    <label class="form-field">Quantity for {{ item.sku }}<input type="number" [name]="'quantity' + i" [(ngModel)]="items[i].acknowledgedQuantity" min="0" [max]="item.orderedQuantity" step="1" [readonly]="items[i].status === 'Rejected'" required></label>
-    @if (items[i].status === 'Rejected') { <label class="form-field full-width">Rejection reason for {{ item.sku }}<input [name]="'reason' + i" [(ngModel)]="items[i].rejectionReason" required></label> }
-   </div></div> } @empty { <p class="muted">No line items were returned for this order.</p> }
-  </div>@if (o.orderStatus === 'New' && items.length) { <button class="primary-button mt-5" type="submit" [disabled]="busy() || ackForm.invalid || !valid()">{{ busy() ? 'Saving…' : 'Save acknowledgment' }}</button> }</fieldset></form>
- }
-</section>` })
+@Component({
+  selector: 'app-order-detail', imports: [FormsModule, DatePipe], templateUrl: './order-detail.component.html',
+})
 export class OrderDetailComponent implements OnInit {
- readonly id = input.required<string>(); readonly closed = output<void>(); readonly changed = output<void>();
- private readonly api = inject(OperationsApiService); private readonly notices = inject(NoticeService); private readonly destroyRef = inject(DestroyRef);
- readonly order = signal<PurchaseOrderDto | null>(null); readonly loading = signal(true); readonly busy = signal(false); readonly error = signal(''); items: AcknowledgeItemRequest[] = [];
- ngOnInit(): void { this.load(); }
- load(): void { this.loading.set(true); this.api.order(this.id()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: o => { this.order.set(o); this.items = (o.items || []).map(item => ({ itemId:item.id, status:item.acknowledgedStatus || 'Accepted', acknowledgedQuantity:item.acknowledgedQuantity ?? item.orderedQuantity, rejectionReason:item.rejectionReason || null })); this.loading.set(false); }, error: e => { this.error.set(apiError(e)); this.loading.set(false); } }); }
- statusChanged(index: number): void { const item = this.items[index]; item.acknowledgedQuantity = item.status === 'Rejected' ? 0 : this.order()?.items?.[index].orderedQuantity || 0; if (item.status !== 'Rejected') item.rejectionReason = null; }
- valid(): boolean { return !!this.items.length && this.items.every((item, i) => Number.isInteger(item.acknowledgedQuantity) && item.acknowledgedQuantity >= 0 && item.acknowledgedQuantity <= (this.order()?.items?.[i].orderedQuantity || 0) && (item.status !== 'Rejected' || !!item.rejectionReason?.trim())); }
- save(): void { if (this.busy() || !this.valid() || this.order()?.orderStatus !== 'New') return; this.busy.set(true); this.error.set(''); this.api.acknowledge(this.id(), this.items).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: () => { this.busy.set(false); this.notices.show('Acknowledgment saved', 'The response is recorded in your workspace.'); this.changed.emit(); this.load(); }, error: e => { this.error.set(apiError(e)); this.busy.set(false); } }); }
+  readonly id = input.required<string>(); readonly closed = output<void>(); readonly changed = output<void>();
+  private readonly api = inject(OperationsApiService); private readonly destroy = inject(DestroyRef);
+  readonly vendors = inject(VendorAccountsService);
+  readonly order = signal<PurchaseOrderDto | null>(null); readonly ack = signal<OrderAcknowledgement | null>(null);
+  readonly loading = signal(false); readonly checking = signal(false); readonly submitting = signal(false);
+  readonly statusKnown = signal(false); readonly error = signal('');
+  readonly inactiveLines = computed(() => (this.order()?.items ?? []).filter(line => line.orderedQuantity === 0));
+  lines: PurchaseOrderItemDto[] = []; items: AcknowledgeItemRequest[] = [];
+  readonly canSend = computed(() => {
+    const order = this.order(), ack = this.ack();
+    if (!order?.amazonUpdatedAtUtc || !this.statusKnown() || !['New', 'Acknowledged'].includes(order.orderStatus)) return false;
+    if (ack?.state === 'Confirmed') return Date.parse(order.amazonUpdatedAtUtc) > Date.parse(ack.submittedAt);
+    return order.orderStatus === 'New' && (!ack || ack.state === 'Rejected');
+  });
+  ngOnInit() { this.load(); }
+  private load(checkStatus = true) {
+    this.loading.set(true);
+    this.api.order(this.id()).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: order => {
+        this.order.set(order); this.lines = (order.items ?? []).filter(line => line.orderedQuantity > 0);
+        this.items = this.lines.map(line => ({ itemId: line.id, status: line.acknowledgedStatus || 'Accepted',
+          acknowledgedQuantity: line.acknowledgedQuantity ?? line.orderedQuantity, rejectionReason: line.rejectionReason ?? null }));
+        this.loading.set(false); if (checkStatus) this.check();
+      },
+      error: e => { this.error.set(apiError(e)); this.loading.set(false); },
+    });
+  }
+  check() {
+    if (this.checking() || this.submitting()) return;
+    this.checking.set(true); this.error.set('');
+    this.api.acknowledgement(this.id()).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: ack => {
+        const confirmed = ack.state === 'Confirmed' && this.ack()?.state !== 'Confirmed';
+        this.ack.set(ack); this.statusKnown.set(true); this.checking.set(false);
+        if (confirmed) { this.changed.emit(); this.load(false); }
+      },
+      error: e => {
+        this.checking.set(false);
+        const absent = e instanceof HttpErrorResponse && e.status === 404 && e.error?.code === 'PurchaseOrderNotFound';
+        this.statusKnown.set(absent);
+        if (absent) this.ack.set(null);
+        else this.error.set(apiError(e, 'The acknowledgment status could not be checked.'));
+      },
+    });
+  }
+  setStatus(i: number) {
+    const item = this.items[i];
+    item.acknowledgedQuantity = item.status === 'Rejected' ? 0 : this.lines[i].orderedQuantity;
+    item.rejectionReason = null; delete item.scheduledDeliveryDate; delete item.scheduledShipDate;
+  }
+  valid() {
+    return this.items.length > 0 && this.items.every((row, i) =>
+      Number.isInteger(row.acknowledgedQuantity) && row.acknowledgedQuantity <= this.lines[i].orderedQuantity &&
+      (row.status === 'Rejected' ? row.acknowledgedQuantity === 0 && !!row.rejectionReason : row.acknowledgedQuantity > 0) &&
+      (row.status !== 'Backordered' || this.lines[i].backorderAllowed && (row.scheduledShipDate || row.scheduledDeliveryDate)) &&
+      (!row.scheduledShipDate || !row.scheduledDeliveryDate || row.scheduledShipDate <= row.scheduledDeliveryDate));
+  }
+  save() {
+    if (!this.canSend() || !this.valid() || this.submitting() || this.checking()) return;
+    const rows = this.items.map(row => ({
+      ...row, scheduledShipDate: row.scheduledShipDate ? row.scheduledShipDate + 'T00:00:00Z' : undefined,
+      scheduledDeliveryDate: row.scheduledDeliveryDate ? row.scheduledDeliveryDate + 'T00:00:00Z' : undefined,
+      discountMultiplier: row.discountMultiplier?.trim() || undefined,
+    }));
+    this.submitting.set(true); this.error.set('');
+    this.api.acknowledge(this.id(), rows).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: ack => { this.ack.set(ack); this.submitting.set(false); this.changed.emit(); },
+      error: e => {
+        this.submitting.set(false);
+        if (e instanceof HttpErrorResponse && e.status === 422 && e.error?.state === 'Rejected') this.ack.set(e.error);
+        else {
+          this.error.set(apiError(e, 'The submission outcome could not be confirmed. Check the acknowledgment status.'));
+          if (!(e instanceof HttpErrorResponse) || e.status !== 400) this.statusKnown.set(false);
+        }
+      },
+    });
+  }
 }

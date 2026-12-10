@@ -10,7 +10,7 @@ type CatalogRowStatus = 'Pending' | 'Successful' | 'Failed' | 'Skipped';
 export interface CatalogImportJob {
   jobId: string;
   accountId: string;
-  marketplaceId: string;
+  marketplaceId?: string;
   isSandbox: boolean;
   status: CatalogImportStatus;
   total: number;
@@ -66,8 +66,9 @@ export class CatalogImportApiService {
   private readonly http = inject(HttpClient);
 
   search(accountId: string, marketplace: string, keyword: string, includeLivePrice: boolean, pageToken?: string) {
-    let params = new HttpParams().set('accountId', accountId).set('marketplace', marketplace)
+    let params = new HttpParams().set('accountId', accountId)
       .set('keyword', keyword).set('includeLivePrice', includeLivePrice).set('pageSize', 10);
+    if (marketplace) params = params.set('marketplace', marketplace);
     if (pageToken) params = params.set('pageToken', pageToken);
     return this.http.get<{ isSandbox: boolean; items: CatalogProduct[]; nextToken?: string; previousToken?: string }>(
       `${catalogPath}/search`, { params, cache: 'no-store' });
@@ -75,12 +76,13 @@ export class CatalogImportApiService {
 
   lookup(accountId: string, marketplace: string, asin: string, includeLivePrice: boolean) {
     return this.http.get<{ isSandbox: boolean; product: CatalogProduct }>(`${catalogPath}/${encodeURIComponent(asin)}`, {
-      params: { accountId, marketplace, includeLivePrice }, cache: 'no-store',
+      params: marketplace ? { accountId, marketplace, includeLivePrice } : { accountId, includeLivePrice }, cache: 'no-store',
     });
   }
 
   imported(accountId: string, marketplace: string, includeLivePrice: boolean, afterAsin?: string) {
-    let params = new HttpParams().set('marketplace', marketplace).set('includeLivePrice', includeLivePrice).set('pageSize', 20);
+    let params = new HttpParams().set('includeLivePrice', includeLivePrice).set('pageSize', 20);
+    if (marketplace) params = params.set('marketplace', marketplace);
     if (afterAsin) params = params.set('afterAsin', afterAsin);
     return this.http.get<{ isSandbox: boolean; items: { product: CatalogProduct }[]; nextAfterAsin?: string }>(
       `${catalogPath}/accounts/${encodeURIComponent(accountId)}/products`, { params, cache: 'no-store' });
@@ -90,7 +92,7 @@ export class CatalogImportApiService {
     const form = new FormData();
     form.append('File', file);
     form.append('AccountId', accountId);
-    form.append('Marketplace', marketplace);
+    if (marketplace) form.append('Marketplace', marketplace);
     form.append('IncludeLivePrice', 'true');
     return this.http.post<CatalogImportJob>(`${importPath}/excel`, form);
   }

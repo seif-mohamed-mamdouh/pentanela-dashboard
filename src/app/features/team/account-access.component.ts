@@ -1,33 +1,42 @@
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { UserDto, VendorAccountDto } from '../../core/models/api.models';
+import { UserDto, WorkspaceAccount } from '../../core/models/api.models';
 import { OperationsApiService } from '../../core/services/operations-api.service';
 import { apiError } from '../../core/utils/api-error';
-import { InvoiceApiService } from './invoice-api.service';
+import { VendorAccountsService } from '../../core/services/vendor-accounts.service';
 
 @Component({
-  selector: 'app-invoice-access',
+  selector: 'app-account-access',
   imports: [FormsModule],
-  styleUrl: './invoices.css',
+  styles: `
+    :host { display: block; margin-bottom: 16px; }
+    summary { cursor: pointer; color: var(--blue); font-weight: 600; }
+    .access-panel > p, .access-panel > .form-field, .access-panel > .action-row { margin-top: 14px; }
+    .access-panel .form-field { max-width: 360px; }
+  `,
   template: `
-    <details class="panel access-panel" (toggle)="toggled($event)"><summary>Manage invoice access</summary>
-      <p class="muted">Grant or revoke a team member’s permission to submit invoices and view history for {{ account().name || account().vendorCode }}.</p>
+    <details class="panel access-panel" (toggle)="toggled($event)"><summary>Manage {{ scope() }} access</summary>
+      <p class="muted">Grant or revoke a team member’s permission to {{ scope() === 'catalog' ? 'manage catalog operations, inventory and sales alerts' : 'submit invoices and view finance records' }} for {{ account().name || account().vendorCode }}.</p>
       @if (listError()) {
         <p class="inline-error" role="alert">{{ listError() }}</p>
         <button class="secondary-button" (click)="load()">Reload team members</button>
-      } @else if (members() === null) { <p class="muted" role="status">Loading team members…</p> }
-      @else if (!members()?.length) { <p class="muted">There are no staff accounts. Administrators already have invoice access.</p> }
+      } @else if (!member() && members() === null) { <p class="muted" role="status">Loading team members…</p> }
+      @else if (!member() && !members()?.length) { <p class="muted">There are no staff accounts. Administrators already have {{ scope() }} access.</p> }
       @else {
-        <div class="form-field"><label for="invoice-team-member">Team member</label>
-          <select id="invoice-team-member" [disabled]="busy()" [ngModel]="userId()" (ngModelChange)="select($event)">
+        @if (member(); as fixed) {
+          <p><strong>{{ fixed.username || fixed.email }}</strong> · {{ account().name }}</p>
+        } @else {
+        <div class="form-field"><label [attr.for]="scope() + '-team-member'">Team member</label>
+          <select [id]="scope() + '-team-member'" [disabled]="busy()" [ngModel]="userId()" (ngModelChange)="select($event)">
           <option value="">Choose a team member</option>
           @for (user of members(); track user.id) {
             <option [value]="user.id">{{ user.username || user.email || user.id }}{{ user.isActive ? '' : ' (inactive)' }}</option>
           }
         </select></div>
+        }
         @if (confirmRevoke()) {
-          <p>Revoke invoice access for <strong>{{ selected()?.username || selected()?.email || userId() }}</strong> on this account?</p>
+          <p>Revoke {{ scope() }} access for <strong>{{ selected()?.username || selected()?.email || userId() }}</strong> on this account?</p>
           <div class="action-row"><button class="secondary-button" [disabled]="busy()" (click)="save(false)">Confirm revoke</button>
             <button class="text-button" [disabled]="busy()" (click)="confirmRevoke.set(false)">Cancel</button></div>
         } @else {
@@ -39,14 +48,16 @@ import { InvoiceApiService } from './invoice-api.service';
       }
     </details>`,
 })
-export class InvoiceAccessComponent {
-  readonly account = input.required<VendorAccountDto>();
-  private readonly api = inject(InvoiceApiService);
+export class AccountAccessComponent {
+  readonly member = input<UserDto>();
+  readonly scope = input<'invoice' | 'catalog'>('invoice');
+  readonly account = input.required<WorkspaceAccount>();
+  private readonly api = inject(VendorAccountsService);
   private readonly operations = inject(OperationsApiService);
   private readonly destroyRef = inject(DestroyRef);
   readonly members = signal<UserDto[] | null>(null);
   readonly userId = signal('');
-  readonly selected = computed(() => this.members()?.find(user => user.id === this.userId()));
+  readonly selected = computed(() => this.member() ?? this.members()?.find(user => user.id === this.userId()));
   readonly confirmRevoke = signal(false);
   readonly busy = signal(false);
   readonly listError = signal('');
@@ -55,7 +66,7 @@ export class InvoiceAccessComponent {
   private loading = false;
 
   toggled(event: Event): void {
-    if ((event.target as HTMLDetailsElement).open && this.members() === null) this.load();
+    if (!this.member() && (event.target as HTMLDetailsElement).open && this.members() === null) this.load();
   }
   load(): void {
     if (this.loading) return;
@@ -78,7 +89,7 @@ export class InvoiceAccessComponent {
     this.busy.set(true);
     this.error.set('');
     this.message.set('');
-    this.api.setAccess(this.account().id, user.id, grant).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.setAccess(this.account().id, user.id, grant, this.scope()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set(false);
         this.confirmRevoke.set(false);

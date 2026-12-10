@@ -33,8 +33,6 @@ table { min-width: 520px; }
 .request > p, .attempt p { margin-top: 6px; font-size: 13px; }
 .request-heading h3 { font-size: 15px; }
 .attempt { border-inline-start: 2px solid var(--line); padding-inline-start: 12px; margin-top: 12px; }
-.access-panel > p, .access-panel > .form-field, .access-panel > .action-row { margin-top: 14px; }
-.access-panel .form-field { max-width: 360px; }
 @media (max-width: 600px) {
   .scope-panel { align-items: start; gap: 9px; }
   .scope-panel .muted { padding: 0; }

@@ -2,7 +2,7 @@
 <header class="page-heading"><div>
   <h1>Invoice submission<span class="gold-period">.</span></h1>
   @if (status(); as data) {
-    <p class="page-description">{{ account()?.name || data.submission.vendorCode }} · {{ data.submission.vendorCode }} · {{ data.submission.isSandbox ? 'Sandbox' : 'Production' }}</p>
+    <p class="page-description">{{ account()?.name || 'Vendor account' }} · {{ workflowLabel(data.submission.workflow) }} · {{ data.submission.isSandbox ? 'Sandbox' : 'Production' }}</p>
   }
 </div><button class="secondary-button" [disabled]="busy()" (click)="refresh()"><app-icon name="refresh" [size]="15" />Refresh status</button></header>
 @if (error()) { <p class="panel inline-error workflow-panel" role="alert">{{ error() }}</p> }
@@ -14,7 +14,8 @@
       <div><dt>Invoices queued</dt><dd>{{ data.submission.invoiceCount }}</dd></div>
       <div><dt>Created</dt><dd>{{ data.submission.createdAtUtc | date:'medium' }}</dd></div>
       <div><dt>Submission ID</dt><dd class="ref">{{ data.submission.submissionId }}</dd></div>
-      <div><dt>Marketplace</dt><dd>{{ data.submission.marketplaceId }}</dd></div>
+      @if (data.submission.marketplaceId) { <div><dt>Marketplace</dt><dd>{{ data.submission.marketplaceId }}</dd></div> }
+      @if (data.submission.correctsSubmissionId) { <div><dt>Corrects submission</dt><dd><a class="text-link" [routerLink]="['/bulk-invoices', data.submission.correctsSubmissionId]">View original submission</a></dd></div> }
     </dl>
     @if (detail(); as saved) {
       <app-invoice-issues [results]="saved.results" />
@@ -40,6 +41,18 @@
         @if (guidance(row); as note) { <p class="muted">{{ note }}</p> }
         @if (row.nextCheckAtUtc) { <p class="muted">{{ row.status === 'RetryAvailable' ? 'Retry available from' : 'Next worker check' }} {{ row.nextCheckAtUtc | date:'medium' }}</p> }
         @if (row.amazonTransactionId) { <p class="muted">Amazon transaction <code>{{ row.amazonTransactionId }}</code> {{ row.amazonTransactionStatus }}</p> }
+        @if (row.amazonTransactionId; as tx) {
+          <button class="text-button" (click)="transaction.set(transaction() === tx ? '' : tx)">Look up transaction {{ tx }}</button>
+          @if (transaction() === tx) { <app-transaction-lookup [accountId]="data.submission.vendorAccountId" [initialId]="tx" [initialWorkflow]="data.submission.workflow || 'DirectFulfillment'" /> }
+        }
+        @if (row.submittedAtUtc && account()?.isActive) {
+          <div class="action-row">@for (number of row.invoiceNumbers; track number) {
+            <button class="text-button" (click)="correction.set(correction() === number ? '' : number)">Correct {{ number }}</button>
+          }</div>
+          @for (number of row.invoiceNumbers; track number) {
+            @if (correction() === number) { <app-invoice-document-form [accountId]="data.submission.vendorAccountId" [previous]="data.submission.submissionId" [original]="original(number)" /> }
+          }
+        }
         <details class="format-help"><summary>Request details and Amazon responses</summary>
           <p>Request ID <code>{{ row.requestId }}</code></p>
           @if (row.splitFromRequestId) { <p>Split from <code>{{ row.splitFromRequestId }}</code></p> }
@@ -48,6 +61,8 @@
             <div class="attempt"><strong>Submission attempt {{ $index + 1 }}</strong>
               <p>{{ attempt.checkedAtUtc | date:'medium' }} · {{ attempt.outcome }} @if (attempt.httpStatus) { · HTTP {{ attempt.httpStatus }} }</p>
               @if (attempt.requestId) { <p>Amazon request ID <code>{{ attempt.requestId }}</code></p> }
+              @if (attempt.rateLimit) { <p>Amazon rate limit {{ attempt.rateLimit }}</p> }
+              @if (attempt.amazonResponse) { <details class="format-help"><summary>Amazon response</summary><pre>{{ attempt.amazonResponse | json }}</pre></details> }
               @for (issue of attempt.errors; track $index) { <p><b>{{ issue.code }}</b> {{ issue.message }} {{ issue.details }}</p> }
             </div>
           }
@@ -55,6 +70,8 @@
             <div class="attempt"><strong>Latest transaction check</strong>
               <p>{{ check.checkedAtUtc | date:'medium' }} · {{ check.outcome }} @if (check.httpStatus) { · HTTP {{ check.httpStatus }} }</p>
               @if (check.requestId) { <p>Amazon request ID <code>{{ check.requestId }}</code></p> }
+              @if (check.rateLimit) { <p>Amazon rate limit {{ check.rateLimit }}</p> }
+              @if (check.amazonResponse) { <details class="format-help"><summary>Amazon response</summary><pre>{{ check.amazonResponse | json }}</pre></details> }
               @for (issue of check.errors; track $index) { <p><b>{{ issue.code }}</b> {{ issue.message }} {{ issue.details }}</p> }
             </div>
           }

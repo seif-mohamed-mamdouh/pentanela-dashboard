@@ -1,0 +1,61 @@
+<section class="panel workflow-panel" aria-labelledby="order-detail-heading">
+  <div class="panel-heading"><h2 id="order-detail-heading">Purchase order details</h2><button class="secondary-button" (click)="closed.emit()" [disabled]="submitting()">Close</button></div>
+  @if (error()) { <p class="inline-error" role="alert">{{ error() }}</p> }
+  @if (loading()) { <p class="section-note" role="status">Loading purchase order…</p> }
+  @if (order(); as o) {
+    <h3>{{ o.amazonOrderNumber }}</h3>
+    <dl class="operating-facts">
+      <div><dt>Account</dt><dd>{{ o.vendorAccountName || vendors.name(o.vendorAccountId) }}</dd></div>
+      <div><dt>Order status</dt><dd>{{ o.orderStatus }}</dd></div><div><dt>Value</dt><dd>{{ o.totalAmount }} {{ o.currency }}</dd></div>
+      <div><dt>Delivery window</dt><dd>{{ (o.windowStartDateUtc | date:'mediumDate') || 'Unspecified' }} to {{ (o.windowEndDateUtc | date:'mediumDate') || 'unspecified' }}</dd></div>
+      @if (o.amazonUpdatedAtUtc) { <div><dt>Amazon last updated</dt><dd>{{ o.amazonUpdatedAtUtc | date:'medium' }}</dd></div> }
+    </dl>
+    <div class="panel-heading mt-5"><h3>Amazon acknowledgment</h3>
+      <button class="secondary-button" [disabled]="checking() || submitting()" (click)="check()">{{ checking() ? 'Checking…' : 'Check acknowledgment status' }}</button></div>
+    @if (ack(); as receipt) {
+      <p class="section-note" role="status"><b>{{ receipt.state }}</b> · {{ receipt.submittedAt | date:'medium' }}
+        @if (receipt.transactionId) { · Transaction {{ receipt.transactionId }} }
+        @if (receipt.amazonTransactionStatus) { · {{ receipt.amazonTransactionStatus }} }</p>
+      @for (issue of receipt.amazonErrors; track $index) { <p class="inline-error">{{ issue.code }} · {{ issue.message }} {{ issue.details }}</p> }
+    }
+    @if (!o.amazonUpdatedAtUtc) { <p class="section-note">Sync this order from Amazon before sending an acknowledgment.</p> }
+    @if (!ack() && statusKnown() && o.amazonUpdatedAtUtc) { <p class="section-note">No acknowledgment recorded for this order.</p> }
+    @if (ack()?.state === 'Unconfirmed') { <p class="section-note">The Amazon outcome is uncertain. Check its status before attempting another submission.</p> }
+    <form #form="ngForm" (ngSubmit)="save()">
+      <fieldset [disabled]="!canSend() || submitting() || checking()">
+        @for (item of lines; track item.id; let i = $index) {
+          <div class="order-line"><h3>{{ item.title }} <small class="muted">{{ item.sku }}</small></h3>
+            <p class="muted">{{ item.orderedQuantity }} {{ item.quantityUnit || 'units' }} ordered @if (item.unitsPerCase) { ({{ item.unitsPerCase }} per case) } · {{ item.unitCost }} {{ item.currency }}</p>
+            <div class="form-grid">
+              <label class="form-field">Response for {{ item.sku }}<select [name]="'status' + i" [(ngModel)]="items[i].status" (ngModelChange)="setStatus(i)">
+                <option>Accepted</option><option>Rejected</option>@if (item.backorderAllowed || items[i].status === 'Backordered') { <option>Backordered</option> }
+              </select></label>
+              <label class="form-field">Quantity for {{ item.sku }}<input type="number" [name]="'qty'+i" [min]="items[i].status === 'Rejected' ? 0 : 1" [max]="item.orderedQuantity"
+                step="1" [(ngModel)]="items[i].acknowledgedQuantity" [readonly]="items[i].status === 'Rejected'" required></label>
+              @if (items[i].status === 'Rejected') {
+                <label class="form-field">Rejection reason for {{ item.sku }}<select [name]="'reason'+i" [(ngModel)]="items[i].rejectionReason" required>
+                  <option [ngValue]="null">Choose a reason</option><option value="TemporarilyUnavailable">Temporarily unavailable</option>
+                  <option value="InvalidProductIdentifier">Invalid product identifier</option><option value="ObsoleteProduct">Obsolete product</option></select></label>
+              } @else {
+                @if (items[i].status === 'Backordered') { <p class="section-note full-width">Provide a scheduled ship date or delivery date for this backorder.</p> }
+                <label class="form-field">Scheduled ship date for {{ item.sku }}<input type="date" [name]="'ship'+i" [(ngModel)]="items[i].scheduledShipDate"></label>
+                <label class="form-field">Scheduled delivery date for {{ item.sku }}<input type="date" [name]="'delivery'+i" [(ngModel)]="items[i].scheduledDeliveryDate" [min]="items[i].scheduledShipDate || ''"></label>
+                @if (items[i].scheduledShipDate && items[i].scheduledDeliveryDate && items[i].scheduledShipDate! > items[i].scheduledDeliveryDate!) { <p class="inline-error full-width">The delivery date must be on or after the ship date.</p> }
+              }
+              <label class="form-field">Discount multiplier (optional)<input [name]="'discount'+i" inputmode="decimal" pattern="[0-9]+(\.[0-9]+)?" [(ngModel)]="items[i].discountMultiplier"></label>
+            </div>
+          </div>
+        } @empty { <p class="section-note">This order has no active lines.</p> }
+        @if (canSend() && lines.length) {
+          <p class="section-note">Sending submits your responses for all {{ lines.length }} active lines to Amazon.</p>
+          <button class="primary-button" [disabled]="submitting() || checking() || form.invalid || !valid()">{{ submitting() ? 'Sending…' : 'Send acknowledgment to Amazon' }}</button>
+        }
+      </fieldset>
+    </form>
+    @if (inactiveLines().length) {
+      <details class="report-details"><summary>Lines with zero ordered quantity ({{ inactiveLines().length }})</summary>
+        @for (line of inactiveLines(); track line.id) { <p>{{ line.sku }} · {{ line.title }}</p> }
+      </details>
+    }
+  }
+</section>

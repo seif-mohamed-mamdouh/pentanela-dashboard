@@ -1,0 +1,37 @@
+<section class="panel workflow-panel">
+  <div class="panel-heading"><h2>Hourly monitor</h2><button class="secondary-button" (click)="reload()" [disabled]="loading()">Refresh alerts</button></div>
+  @if (statusError()) { <p class="inline-error" role="alert">{{ statusError() }}</p> }
+  @else if (monitor(); as m) {
+    <dl class="operating-facts">
+      <div><dt>Monitoring</dt><dd><span class="status-tag" [class.tag-green]="m.enabled" [class.tag-neutral]="!m.enabled">{{ m.enabled ? 'Enabled' : 'Off' }}</span></dd></div>
+      <div><dt>Last hour checked (UTC)</dt><dd>{{ (m.lastCheckedHourUtc | date:'dd MMM y, HH:mm':'UTC') || 'No checks yet' }}</dd></div>
+      @if (m.nextHourUtc) { <div><dt>Next report hour (UTC)</dt><dd>{{ m.nextHourUtc | date:'dd MMM y, HH:mm':'UTC' }}</dd></div> }
+      @if (m.lastReportCurrency) { <div><dt>Report currency</dt><dd>{{ m.lastReportCurrency }}</dd></div> }
+    </dl>
+    @if (m.lastSkippedHourUtc) { <p class="section-note">Last skipped hour (UTC) {{ m.lastSkippedHourUtc | date:'dd MMM y, HH:mm':'UTC' }}</p> }
+    @if (m.lastError) { <p class="inline-error" role="status">{{ monitorMessages[m.lastError] || ('Amazon report issue (' + m.lastError + ').') }}</p> }
+  } @else { <p class="section-note" role="status">Loading monitor status…</p> }
+</section>
+<section class="panel workflow-panel">
+  <div class="panel-heading"><h2>Below-cost sales</h2></div>
+  <form #form="ngForm" class="query-controls" (ngSubmit)="apply()">
+    <label class="form-field">Filter by ASIN<input type="search" name="asin" placeholder="10-character ASIN" maxlength="10" pattern="[A-Za-z0-9]{10}" [(ngModel)]="asin"></label>
+    <button class="secondary-button" [disabled]="form.invalid">Apply filter</button>
+    @if (filter()) { <button type="button" class="text-button" (click)="asin = ''; apply()">Clear filter</button> }
+  </form>
+  @if (loading()) { <p role="status" class="section-note">Loading sales alerts…</p> }
+  @else if (error()) { <p role="alert" class="inline-error">{{ error() }}</p> }
+  @else if (!alerts().length) { <p class="section-note">{{ filter() ? 'No below-cost sales for this ASIN on this page.' : offset() ? 'No older alerts on this page.' : 'No below-cost sales recorded for this account.' }}</p> }
+  @else {
+    <div class="table-scroller" tabindex="0" role="region" aria-label="Below-cost sales"><table><thead><tr>
+      <th>ASIN</th><th>Hour starting (UTC)</th><th>Units ordered</th><th>Ordered revenue</th><th>Average selling price</th><th>Unit cost</th>
+    </tr></thead><tbody>@for (row of alerts(); track row.asin + row.hourStartUtc) { <tr>
+      <td><b>{{ row.asin }}</b></td><td>{{ row.hourStartUtc | date:'dd MMM y, HH:mm':'UTC' }}</td><td>{{ row.orderedUnits }}</td>
+      <td>{{ row.orderedRevenue | number:'1.2-6' }} {{ row.currency }}</td><td>{{ row.averageSalePrice | number:'1.2-6' }} {{ row.currency }}</td><td>{{ row.unitCost | number:'1.2-6' }} {{ row.currency }}</td>
+    </tr> }</tbody></table></div>
+  }
+  @if (offset() || more()) { <div class="table-footer"><span>Page {{ offset() / size + 1 }}</span><div class="action-row">
+    <button class="pagination-button" [disabled]="loading() || !offset()" (click)="offset.set(offset() - size)">Previous</button>
+    <button class="pagination-button" [disabled]="loading() || !more()" (click)="offset.set(offset() + size)">Next</button></div></div> }
+</section>
+@if (isAdmin()) { <app-sales-costs [id]="id()" (changed)="reload()" /> }

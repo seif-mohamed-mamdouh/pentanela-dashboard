@@ -7,11 +7,13 @@ import { Subscription } from 'rxjs';
 import { VendorAccountsService } from '../../core/services/vendor-accounts.service';
 import { VendorContextService } from '../../core/state/vendor-context.service';
 import { IconComponent } from '../../shared/icon.component';
-import { InvoiceApiService, InvoiceRequest, SubmissionDetail, SubmissionStatus, invoiceError, isProcessing, stateLabel } from './invoice-api.service';
+import { InvoiceApiService, InvoiceRequest, SubmissionDetail, SubmissionStatus, invoiceError, isProcessing, stateLabel, workflowLabel } from './invoice-api.service';
+import { InvoiceDocumentFormComponent } from './invoice-document-form.component';
+import { TransactionLookupComponent } from './transaction-lookup.component';
 import { ValidationResultsComponent } from './validation-results.component';
 
 @Component({
-  imports: [DatePipe, JsonPipe, RouterLink, IconComponent, ValidationResultsComponent],
+  imports: [DatePipe, JsonPipe, RouterLink, IconComponent, ValidationResultsComponent, InvoiceDocumentFormComponent, TransactionLookupComponent],
   styleUrl: './invoices.css',
   templateUrl: './submission.component.html',
 })
@@ -31,6 +33,9 @@ export class SubmissionComponent {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly feedback = signal('');
+  readonly workflowLabel = workflowLabel;
+  readonly correction = signal('');
+  readonly transaction = signal('');
   readonly showPayload = signal(false);
   readonly account = computed(() => this.vendors.accounts().find(v => v.id === this.status()?.submission.vendorAccountId));
   readonly processing = computed(() => this.status()?.requests.some(row => isProcessing(row.status)) ?? false);
@@ -46,6 +51,7 @@ export class SubmissionComponent {
       this.status.set(null);
       this.feedback.set('');
       this.showPayload.set(false);
+      this.correction.set(''); this.transaction.set('');
       this.refresh();
     });
     this.destroyRef.onDestroy(() => this.stop());
@@ -100,15 +106,20 @@ export class SubmissionComponent {
     });
   }
 
+  original(number: string): unknown {
+    return this.detail()?.invoices.find(v => v && typeof v === 'object' &&
+      (('id' in v && v.id === number) || ('invoiceNumber' in v && v.invoiceNumber === number)));
+  }
+
   guidance(row: InvoiceRequest): string {
     switch (row.status) {
       case 'Accepted': return 'Amazon received this request. Transaction validation is pending.';
       case 'Uncertain':
       case 'ValidationUnconfirmed':
-      case 'ValidationFailed': return 'Review the affected invoices in Vendor Central under Payments → Direct Fulfillment Invoices.';
+      case 'ValidationFailed': return 'Check the Amazon transaction and invoice history before correcting this document.';
       case 'Rejected': return 'Review the errors below and submit the corrected invoices in a new batch.';
       case 'Split': return 'Follow the smaller requests in this submission for their results.';
-      case 'ValidationSucceeded': return 'Amazon validated this request. Payment status is available in Vendor Central.';
+      case 'ValidationSucceeded': return 'Amazon validated this request. Open Amazon finance to review payment records.';
       default: return '';
     }
   }

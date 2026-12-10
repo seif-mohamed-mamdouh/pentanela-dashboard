@@ -15,6 +15,7 @@ export type CatalogWorkbookRow = [
   priceStatus?: string | null,
   priceSource?: string | null,
   checkedAtUtc?: string | null,
+  offerType?: string | null,
 ];
 
 function httpsImageUrl(link?: string | null): string | null {
@@ -50,7 +51,7 @@ export function workbookRow(item: CatalogImportItem): CatalogWorkbookRow {
   ];
   const price = item.product?.livePrice;
   row.push(price?.status === 'Available' ? price.amount ?? null : null, price?.currency ?? null,
-    price?.status ?? null, price?.sourceUrl ?? null, price?.checkedAtUtc ?? null);
+    price?.status ?? null, price?.sourceUrl ?? null, price?.checkedAtUtc ?? null, price?.offerType ?? null);
   return row;
 }
 
@@ -66,10 +67,10 @@ export async function createCatalogWorkbook(
     {
       sheet: 'ASIN results',
       stickyRowsCount: 1,
-      columns: [16, 60, 48, 48, 26, 13, 16, 26, 60, 18, 14, 24, 50, 30].map(width => ({ width })),
+      columns: [16, 60, 48, 48, 26, 13, 16, 26, 60, 18, 14, 24, 50, 30, 20].map(width => ({ width })),
       data: [
         header(['ASIN', 'Title', 'Main image URL', 'Additional image URLs', 'Worksheet', 'Excel row', 'Status', 'Error code', 'Details',
-          'Storefront price', 'Currency', 'Price status', 'Price source URL', 'Price checked at (UTC)']),
+          'Storefront price', 'Currency', 'Price status', 'Price source URL', 'Price checked at (UTC)', 'Offer type']),
         ...rows,
       ],
     },

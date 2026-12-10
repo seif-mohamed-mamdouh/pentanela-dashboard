@@ -9,6 +9,7 @@ import {
 import { DatePipe, DecimalPipe } from "@angular/common";
 import { RouterLink } from "@angular/router";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { AuthService } from "../../core/auth/auth.service";
 import { DashboardService } from "../../core/services/dashboard.service";
 import { VendorAccountsService } from "../../core/services/vendor-accounts.service";
 import { VendorContextService } from "../../core/state/vendor-context.service";
@@ -28,8 +29,12 @@ import { IconComponent } from "../../shared/icon.component";
   templateUrl: "./dashboard.component.html",
 })
 export class DashboardComponent implements OnInit {
-  private readonly dashboard = inject(DashboardService);
+  readonly isAdmin = inject(AuthService).isAdmin;
   private readonly accounts = inject(VendorAccountsService);
+  readonly assigned = this.accounts.accounts;
+  readonly accountsReady = this.accounts.ready;
+  private readonly dashboard = inject(DashboardService);
+
   private readonly destroyRef = inject(DestroyRef);
   readonly context = inject(VendorContextService);
   readonly loading = signal(false);
@@ -84,7 +89,7 @@ export class DashboardComponent implements OnInit {
       icon: "upload",
       path: "/bulk-upload",
     },
-  ]);
+  ].filter(metric => this.isAdmin() || (metric.path !== "/vendor-accounts" && this.accounts.catalogAccounts().length > 0)));
   ngOnInit(): void {
     this.reload();
   }
@@ -110,6 +115,7 @@ export class DashboardComponent implements OnInit {
           this.loading.set(false);
         },
       });
+    if (!this.isAdmin()) return;
     this.vendorsLoading.set(true);
     this.vendorsError.set(false);
     this.vendors.set([]);

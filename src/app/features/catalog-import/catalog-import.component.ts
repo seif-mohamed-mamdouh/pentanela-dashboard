@@ -1,21 +1,23 @@
-import { Component, DestroyRef, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, ViewChild, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 import { VendorAccountsService } from '../../core/services/vendor-accounts.service';
 import { VendorContextService } from '../../core/state/vendor-context.service';
 import { IconComponent } from '../../shared/icon.component';
 import { CatalogImportApiService, catalogImportError } from './catalog-import-api.service';
 import { CatalogBrowserComponent } from './catalog-browser.component';
 import { CatalogImportHistoryComponent } from './catalog-import-history.component';
+import { AuthService } from '../../core/auth/auth.service';
+import { AccountAccessComponent } from '../team/account-access.component';
 import { catalogMarketplace } from './catalog-marketplaces';
 
 const maxFileSize = 10 * 1024 * 1024;
 
 @Component({
   standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent, CatalogBrowserComponent, CatalogImportHistoryComponent],
+  imports: [FormsModule, RouterLink, IconComponent, CatalogBrowserComponent, CatalogImportHistoryComponent, AccountAccessComponent],
   templateUrl: './catalog-import.component.html',
   styleUrl: './catalog-import.css',
 })
@@ -26,28 +28,33 @@ export class CatalogImportComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
 
-  readonly accounts = computed(() => this.vendorAccounts.accounts()
-    .filter(account => account.isActive && account.marketplaceId));
-  readonly account = computed(() => this.accounts()
-    .find(account => account.id === this.context.selected()?.id));
+  readonly isAdmin = inject(AuthService).isAdmin;
+  readonly accounts = this.vendorAccounts.catalogAccounts;
+  readonly account = this.vendorAccounts.selectedCatalog;
+  private readonly scopeId = computed(() => this.account()?.id);
+  private uploadRequest?: Subscription;
+  @ViewChild('workbook') private workbook?: ElementRef<HTMLInputElement>;
   readonly marketplace = computed(() => catalogMarketplace(this.account()?.marketplaceId));
-  readonly marketplaceInput = linkedSignal(() => {
-    const name = this.account()?.marketplaceName?.trim().toUpperCase() ?? '';
-    return /^[A-Z]{2}$/.test(name) ? name : '';
-  });
-  readonly marketplaceCode = computed(() =>
-    this.marketplace()?.code ?? this.marketplaceInput().trim().toUpperCase());
+  readonly marketplaceCode = computed(() => this.marketplace()?.code ?? '');
   readonly browsing = signal(false);
   readonly file = signal<File | null>(null);
-  readonly validMarketplace = computed(() => /^[A-Z]{2}$/.test(this.marketplaceCode()));
   readonly fileError = signal('');
   readonly submitError = signal('');
   readonly uploading = signal(false);
   readonly acceptedJobId = signal('');
   readonly canSubmit = computed(() => Boolean(
-    this.account() && this.file() && this.validMarketplace() &&
+    this.account() && this.file() &&
     !this.uploading() && !this.acceptedJobId(),
   ));
+
+  constructor() {
+    effect(() => {
+      this.scopeId();
+      this.uploadRequest?.unsubscribe();
+      this.file.set(null); this.fileError.set(''); this.submitError.set(''); this.acceptedJobId.set('');
+      if (this.workbook) this.workbook.nativeElement.value = '';
+    });
+  }
 
   chooseAccount(id: string): void {
     this.context.choose(this.accounts().find(account => account.id === id) ?? null);
@@ -80,7 +87,7 @@ export class CatalogImportComponent {
 
     this.submitError.set('');
     this.uploading.set(true);
-    this.api.upload(file, account.id, this.marketplaceCode()).pipe(
+    this.uploadRequest = this.api.upload(file, account.id, this.marketplaceCode()).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.uploading.set(false)),
     ).subscribe({

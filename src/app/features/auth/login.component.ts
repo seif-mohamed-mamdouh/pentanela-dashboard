@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, signal } from "@angular/core";
 import { FormBuilder, ReactiveFormsModule, Validators } from "@angular/forms";
-import { Router } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { finalize } from "rxjs";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { AuthService } from "../../core/auth/auth.service";
@@ -55,6 +55,7 @@ import { IconComponent } from "../../shared/icon.component";
         <p class="page-description">
           Sign in with your company account to get started.
         </p>
+        @if (passwordChanged) { <p role="status" class="section-note">Password changed. Sign in with your new password.</p> }
         @if (error()) {
           <div class="error-panel mt-6" role="alert">
             <app-icon name="alert" [size]="18" />{{ error() }}
@@ -114,6 +115,7 @@ import { IconComponent } from "../../shared/icon.component";
   </main>`,
 })
 export class LoginComponent {
+  readonly passwordChanged = inject(ActivatedRoute).snapshot.queryParamMap.get("passwordChanged") === "1";
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);

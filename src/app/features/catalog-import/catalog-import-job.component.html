@@ -3,7 +3,7 @@
     <h1>ASIN import results<span class="gold-period">.</span></h1>
     @if (job(); as currentJob) {
       <p class="page-description">
-        {{ vendorName() || 'Vendor account' }} · {{ marketplace() }}
+        {{ vendorName() || 'Vendor account' }}@if (marketplace()) { · {{ marketplace() }} }
         @if (currentJob.isSandbox) { <span class="status-tag">Sandbox test data</span> }
       </p>
     }

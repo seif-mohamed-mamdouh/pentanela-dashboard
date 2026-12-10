@@ -2,6 +2,8 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { apiError } from '../../core/utils/api-error';
 
+export type InvoiceWorkflow = 'DirectFulfillment' | 'RetailProcurement';
+export const workflowLabel = (workflow?: InvoiceWorkflow) => workflow === 'RetailProcurement' ? 'Retail Procurement' : 'Direct Fulfillment';
 export interface InvoiceValidation {
   inputNumber: number;
   invoiceNumber: string | null;
@@ -37,8 +39,10 @@ export function stateLabel(state: string): string {
 export interface SubmissionSummary {
   submissionId: string;
   vendorAccountId: string;
-  vendorCode: string;
-  marketplaceId: string;
+  vendorCode?: string;
+  marketplaceId?: string;
+  workflow?: InvoiceWorkflow;
+  correctsSubmissionId?: string;
   isSandbox: boolean;
   createdAtUtc: string;
   invoiceCount: number;
@@ -49,6 +53,8 @@ export interface RequestResult {
   httpStatus: number | null;
   requestId: string | null;
   outcome: string | null;
+  amazonResponse?: unknown;
+  rateLimit?: string;
   errors: { code: string; message: string; details: string | null }[];
 }
 export interface InvoiceRequest {
@@ -88,7 +94,8 @@ export function invoiceError(error: unknown, fallback: string): string {
 @Injectable({ providedIn: 'root' })
 export class InvoiceApiService {
   private readonly http = inject(HttpClient);
-  private readonly base = '/api/vendor/invoices/bulk';
+  private readonly invoices = '/api/vendor/invoices';
+  private readonly base = this.invoices + '/bulk';
 
   importFile(vendorAccountId: string, file: File) {
     const form = new FormData();
@@ -100,10 +107,16 @@ export class InvoiceApiService {
     return this.http.post<InvoicePreview>(this.base + '/preview', { vendorAccountId, invoices });
   }
   submit(vendorAccountId: string, invoices: unknown[]) {
-    return this.http.post<InvoiceReceipt>(this.base + '/submit', { vendorAccountId, invoices });
+    return this.http.post<InvoiceReceipt>(this.invoices + '/direct-fulfillment/submit', { vendorAccountId, invoices });
   }
-  history(vendorAccountId: string, skip: number, take: number) {
-    return this.http.get<SubmissionSummary[]>(this.base + '/history', { params: { vendorAccountId, skip, take }, cache: 'no-store' });
+  retail(vendorAccountId: string, invoices: unknown[]) {
+    return this.http.post<InvoiceReceipt>(this.invoices + '/submit', { vendorAccountId, invoices });
+  }
+  correct(vendorAccountId: string, previousSubmissionId: string, invoice: unknown, amazonInvoiceIdentifier?: string) {
+    return this.http.post<InvoiceReceipt>(this.invoices + '/corrections', { vendorAccountId, previousSubmissionId, invoice, amazonInvoiceIdentifier });
+  }
+  history(vendorAccountId: string, skip: number, take: number, workflow?: InvoiceWorkflow) {
+    return this.http.get<SubmissionSummary[]>(this.invoices + '/history', { params: workflow ? { vendorAccountId, skip, take, workflow } : { vendorAccountId, skip, take }, cache: 'no-store' });
   }
   detail(id: string) {
     return this.http.get<SubmissionDetail>(this.base + '/' + encodeURIComponent(id), { cache: 'no-store' });
@@ -113,9 +126,5 @@ export class InvoiceApiService {
   }
   retry(id: string) {
     return this.http.post<SubmissionStatus>(this.base + '/' + encodeURIComponent(id) + '/retry', {});
-  }
-  setAccess(accountId: string, userId: string, grant: boolean) {
-    const path = '/api/vendor-accounts/' + encodeURIComponent(accountId) + '/invoice-access/' + encodeURIComponent(userId);
-    return grant ? this.http.put<void>(path, {}) : this.http.delete<void>(path);
   }
 }

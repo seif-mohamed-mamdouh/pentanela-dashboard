@@ -18,7 +18,7 @@ test("overview uses backend values, honest status, fixed navigation and dismissi
   await expect(
     page.getByText("Credentials configured", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Not verified", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sync and review orders" })).toHaveAttribute("href", "/purchase-orders");
   await expect(page.locator(".health-ring")).toHaveAttribute(
     "aria-label",
     "8 verified, 3 need review, 1 inactive",
@@ -310,6 +310,10 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         "/integration",
         "/products",
         "/asin-imports",
+        "/inventory",
+        "/sales-alerts",
+        "/bulk-invoices",
+        "/my-account",
       ]) {
         await page.goto(path);
         await expect(
@@ -333,6 +337,9 @@ for (const path of [
   "/products",
   "/asin-imports",
   "/purchase-orders",
+  "/inventory",
+  "/sales-alerts",
+  "/my-account",
   "/employees",
 ]) {
   test("accessibility checks " + path, async ({ page }) => {

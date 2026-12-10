@@ -1,0 +1,40 @@
+<section class="panel workflow-panel">
+  <div class="panel-heading"><h2>Marketplace reports</h2>
+    @if (reports().length) { <button class="text-button" [disabled]="busy()" (click)="reset()">Change selection</button> }</div>
+  @if (!reports().length) {
+    <form #form="ngForm" (ngSubmit)="request()"><fieldset [disabled]="busy()"><legend>Select 2 to 5 accounts, one per marketplace</legend>
+      <div class="choice-list">@for (account of vendors.catalogAccounts(); track account.id) {
+        <label class="check-field"><input type="checkbox" [checked]="selection().includes(account.id)" [disabled]="unavailable(account)"
+          (change)="toggle(account.id, $any($event.target).checked)">{{ account.name }} @if (account.marketplaceName) { <small>{{ account.marketplaceName }}</small> }</label>
+      } @empty { <p class="muted">No active catalog accounts available.</p> }</div>
+      <div class="query-controls"><label class="form-field">Report date (optional)<input type="date" name="date" [(ngModel)]="date" [min]="minDate" [max]="maxDate"></label>
+        <button class="primary-button" [disabled]="selection().length < 2 || busy() || form.invalid">{{ busy() ? 'Requesting…' : 'Request marketplace reports' }}</button></div>
+      <p class="section-note">Leave the date blank to compare the latest published day in every store.</p>
+    </fieldset></form>
+  } @else {
+    <p class="section-note">Report date <b>{{ reportDate() }}</b></p>
+    @for (report of reports(); track report.accountId) {
+      <div class="report-line"><strong>{{ vendors.name(report.accountId) }}</strong><span>{{ label(report.processingStatus) }}</span>
+        @if (report.error) { <span class="muted">{{ report.error.detail }}</span> }
+        @if (!report.reportId || report.error || report.processingStatus === 'CANCELLED' || report.processingStatus === 'FATAL') {
+          <button class="text-button" (click)="retryReport(report.accountId)" [disabled]="busy() || waiting()">Retry {{ vendors.name(report.accountId) }}</button>
+        }
+      </div>
+    }
+    <label class="form-field mt-4">ASINs<textarea rows="4" placeholder="One ASIN per line" [(ngModel)]="source" [disabled]="busy() || waiting()"></textarea></label>
+    <p class="section-note">Enter up to 1,000 distinct ASINs. At least two report IDs are required for comparison.</p>
+    <button class="primary-button" [disabled]="busy() || waiting() || !source.trim() || references().length < 2" (click)="compare()">Compare marketplace stock</button>
+    @if (waiting()) { <p class="section-note" role="status">Waiting for Amazon to finish the reports. The comparison updates automatically.</p> }
+  }
+  @if (error()) { <p class="inline-error" role="alert">{{ error() }}</p> }
+</section>
+@if (result(); as rows) {
+  <section class="panel workflow-panel"><h2>Sellable units by marketplace</h2>
+    <p class="section-note">Spread is the difference between the highest and lowest reported counts.</p>
+    <div class="table-scroller" tabindex="0" role="region" aria-label="Marketplace comparison"><table>
+      <thead><tr><th>ASIN</th>@for (id of columns(); track id) { <th>{{ vendors.name(id) }}</th> }<th>Spread</th></tr></thead>
+      <tbody>@for (row of rows; track row.asin) { <tr><td><b>{{ row.asin }}</b></td>
+        @for (id of columns(); track id) { <td>{{ cell(row, id) }}</td> }<td>{{ row.stockSpreadUnits ?? '—' }}</td></tr> }</tbody>
+    </table></div>
+  </section>
+}

@@ -24,7 +24,7 @@ test('file import reviews mixed results, queues only approved payloads, and reop
   await mockApi(page);
   let queued = 0;
   let statusReads = 0;
-  await page.route('**' + api + '/**', async route => {
+  await page.route('**/api/vendor/invoices/**', async route => {
     const req = route.request();
     const url = new URL(req.url());
     if (url.pathname.endsWith('/history')) {
@@ -80,13 +80,13 @@ test('file import reviews mixed results, queues only approved payloads, and reop
 
 test('JSON revalidation shows original input positions on 422 and clears the draft on account change', async ({ page }) => {
   await mockApi(page, 'User');
-  await page.route('**' + api + '/history?**', route => new URL(route.request().url()).searchParams.get('vendorAccountId') === 'vendor-0'
+  await page.route('**/api/vendor/invoices/history?**', route => new URL(route.request().url()).searchParams.get('vendorAccountId') === 'vendor-0'
     ? route.fulfill({ json: [] }) : route.fulfill({ status: 404, json: { detail: 'The Vendor account is unavailable.' } }));
   await page.route('**' + api + '/preview', route => {
     expect(route.request().postDataJSON()).toEqual({ vendorAccountId: 'vendor-0', invoices: [{}, valid] });
     return route.fulfill({ json: preview });
   });
-  await page.route('**' + api + '/submit', route => route.fulfill({ status: 422, json: {
+  await page.route('**/api/vendor/invoices/direct-fulfillment/submit', route => route.fulfill({ status: 422, json: {
     submissionId: null, queuedCount: 0, results: [{ ...invalidRow, invoiceNumber: '0017', errors: [{ path: 'invoiceNumber', message: 'Already reserved.' }] }],
   } }));
   await page.goto('/bulk-invoices');
@@ -141,7 +141,7 @@ test('admin grants and revokes invoice access on the selected account; workspace
   await mockApi(page);
   const actions: string[] = [];
   await page.route('**/api/auth/users', route => route.fulfill({ json: [user, { ...user, id: 'staff-1', username: 'Invoice staff', role: 'User' }] }));
-  await page.route('**' + api + '/history?**', route => route.fulfill({ json: [] }));
+  await page.route('**/api/vendor/invoices/history?**', route => route.fulfill({ json: [] }));
   await page.route('**/api/vendor-accounts/vendor-0/invoice-access/staff-1', route => {
     actions.push(route.request().method());
     return route.fulfill({ status: 204 });

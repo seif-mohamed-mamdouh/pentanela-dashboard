@@ -15,6 +15,7 @@ export interface CatalogRetailPrice {
   status: keyof typeof priceLabels;
   amount?: number | null;
   currency?: string | null;
+  offerType?: 'Featured' | 'SearchResult' | 'OtherOffer' | null;
   sourceUrl?: string | null;
   checkedAtUtc?: string | null;
 }
@@ -26,6 +27,7 @@ export interface CatalogRetailPrice {
     @if (price(); as p) {
       @if (p.status === 'Available' && p.amount != null && p.currency) {
         <strong>{{ p.amount | currency:p.currency:'code' }}</strong>
+        @if (p.offerType) { <small class="block muted">{{ offers[p.offerType] }}</small> }
       } @else {
         <span>{{ p.status === 'Available' ? 'Price unavailable' : labels[p.status] || 'Price unavailable' }}</span>
       }
@@ -36,5 +38,6 @@ export interface CatalogRetailPrice {
 })
 export class CatalogPriceComponent {
   readonly price = input<CatalogRetailPrice | null>();
+  readonly offers = { Featured: 'Featured offer', SearchResult: 'Search result price', OtherOffer: 'Other offer' };
   readonly labels = priceLabels;
 }

@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { VendorAccountDto } from '../../core/models/api.models';
+import { WorkspaceAccount } from '../../core/models/api.models';
 import { IconComponent } from '../../shared/icon.component';
 import { InvoiceApiService, InvoicePreview, InvoiceReceipt, InvoiceValidation, invoiceError } from './invoice-api.service';
 import { ValidationResultsComponent } from './validation-results.component';
@@ -14,7 +14,7 @@ import { ValidationResultsComponent } from './validation-results.component';
   styleUrl: './invoices.css',
 })
 export class InvoiceIntakeComponent {
-  readonly account = input.required<VendorAccountDto>();
+  readonly account = input.required<WorkspaceAccount>();
   readonly queued = output<void>();
   private readonly api = inject(InvoiceApiService);
   private readonly destroyRef = inject(DestroyRef);

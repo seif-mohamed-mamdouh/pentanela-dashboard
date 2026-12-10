@@ -54,11 +54,11 @@ export const product = {
 };
 export const order = {
   id:'po-1', vendorAccountId:'vendor-0', vendorAccountName:'Pentanela Egypt', amazonOrderNumber:'PO-2026-0148',
-  itemsCount:2, totalAmount:24500, currency:'EGP', orderStatus:'New', purchaseOrderDateUtc:'2026-11-06T12:00:00Z',
+  amazonUpdatedAtUtc:'2026-11-06T12:00:00Z', itemsCount:2, totalAmount:24500, currency:'EGP', orderStatus:'New', purchaseOrderDateUtc:'2026-11-06T12:00:00Z',
   windowStartDateUtc:'2026-11-09T00:00:00Z', windowEndDateUtc:'2026-11-15T00:00:00Z',
   items:[
-    { id:'item-1', sku:'PEN-0001', title:'Serving set', orderedQuantity:10, unitCost:380, currency:'EGP' },
-    { id:'item-2', sku:'PEN-0002', title:'Kitchen set', orderedQuantity:5, unitCost:420, currency:'EGP' },
+    { id:'item-1', amazonLineNumber:'1', backorderAllowed:true, sku:'PEN-0001', title:'Serving set', orderedQuantity:10, unitCost:380, currency:'EGP' },
+    { id:'item-2', amazonLineNumber:'2', backorderAllowed:false, sku:'PEN-0002', title:'Kitchen set', orderedQuantity:5, unitCost:420, currency:'EGP' },
   ],
 };
 export const batch = {
@@ -82,6 +82,8 @@ export async function mockApi(page: Page, role = "Admin") {
     )
       body = {};
     else if (url.pathname === "/api/auth/users") body = [user];
+    else if (url.pathname === "/api/vendor-accounts/assigned")
+      body = vendors.filter(v => v.isActive).map(v => ({ id: v.id, name: v.name, catalogAccess:true, invoiceAccess:true }));
     else if (url.pathname === "/api/vendor-accounts") body = vendors;
       else if (url.pathname === '/api/amazon/catalog/bulk-import/jobs') body = { items: [], hasMore: false };
     else if (url.pathname === "/api/dashboard/summary") body = summary;
@@ -93,7 +95,9 @@ export async function mockApi(page: Page, role = "Admin") {
     else if (/\/api\/vendor-accounts\/vendor-\d+$/.test(url.pathname)) body = vendors.find(v => v.id === url.pathname.split('/').pop());
     else if (['/api/vendor-accounts/upload-credentials','/api/vendor-accounts/upload-credentials-file','/api/vendor-accounts/validate-all-credentials'].includes(url.pathname)) body = profileResult;
     else if (url.pathname.startsWith('/api/products/')) body = product;
-    else if (url.pathname === '/api/purchase-orders/acknowledge') body = { success:true, message:'Acknowledged' };
+    else if (url.pathname.endsWith('/acknowledgement'))
+      return route.fulfill({ status:404, json:{ code:'PurchaseOrderNotFound', detail:'There is no recorded acknowledgement for this order.' } });
+    else if (url.pathname === '/api/purchase-orders/acknowledge') body = { orderId:order.id, state:'Submitted', submittedAt:'2026-11-07T12:00:00Z', transactionId:'TX-01' };
     else if (url.pathname.startsWith('/api/purchase-orders/')) body = order;
     else if (url.pathname.startsWith('/api/bulk-upload/batches/')) body = batch;
     else if (url.pathname === '/api/bulk-upload' || url.pathname === '/api/bulk-upload/excel') body = batch;

@@ -303,6 +303,8 @@ a {
 }
 .account-control {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: 2px;
 }
 .account-control label {
@@ -1823,6 +1825,26 @@ tbody tr.row-selected {
 }
 
 /* Operational forms share the directory's controls and spacing. */
+.work-switch { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 20px; width: fit-content; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--color-brand-soft); }
+.work-switch button { min-height: 40px; padding: 7px 14px; color: var(--muted); font-weight: 600; border-radius: 5px; }
+@media (max-width: 479px) {
+  .work-switch { width: 100%; }
+  .work-switch button { flex: 1 1 0; }
+}
+.work-switch button[aria-pressed=true] { color: var(--blue); background: var(--surface); box-shadow: 0 1px 3px oklch(29% .035 248 / .14); }
+.account-scope .form-field, .workflow-choice { max-width: 360px; }
+.workflow-choice { margin-block: 12px 20px; }
+.query-controls, .report-line { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-block: 12px; }
+.query-controls .form-field { flex: 0 1 290px; }
+.report-line { justify-content: space-between; align-items: center; padding-block: 10px; border-bottom: 1px solid var(--line); }
+.operating-facts { display: flex; flex-wrap: wrap; gap: 16px 32px; margin-block: 14px; }
+.operating-facts dt { font-size: 12px; color: var(--muted); }
+.operating-facts dd { margin: 3px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.choice-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 8px 16px; margin-block: 16px; }
+.choice-list small { color: var(--muted); }
+.inline-workform { margin-block: 16px; padding-block: 14px; border-block: 1px solid var(--line); }
+.inline-workform legend { font-weight: 600; }
+@media (max-width: 600px) { .query-controls { align-items: stretch; flex-direction: column; } .query-controls .form-field { flex: auto; } }
 .workflow-panel { margin-bottom: 24px; scroll-margin-top: 24px; }
 .action-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .record-link { border: 0; padding: 4px 0; background: transparent; color: var(--blue); text-align: left; font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }

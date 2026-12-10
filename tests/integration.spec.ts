@@ -50,20 +50,32 @@ test('product detail uses GET and requires confirmation for deletion', async ({ 
   await expect(page.locator('.workspace-notice')).toContainText('Product deleted'); expect(deletes).toBe(1);
 });
 
-test('order details validate quantities and save per-item acknowledgments', async ({ page }) => {
-  let payload: any;
-  await page.route('**/api/purchase-orders/po-1', route => route.fulfill({ json:payload ? { ...order, orderStatus:'Acknowledged', acknowledgedAtUtc:'2026-11-07T12:00:00Z', items:order.items.map((item,i) => ({ ...item, acknowledgedStatus:payload.items[i].status, acknowledgedQuantity:payload.items[i].acknowledgedQuantity, rejectionReason:payload.items[i].rejectionReason })) } : order }));
-  await page.route('**/api/purchase-orders/acknowledge', async route => { payload = route.request().postDataJSON(); await route.fulfill({ json:{ success:true } }); });
-  await page.goto('/purchase-orders'); await page.getByRole('button', { name:order.amazonOrderNumber, exact:true }).click();
-  await expect(page.getByText('This endpoint does not send an acknowledgment to Amazon.', { exact:false })).toBeVisible();
-  await page.getByLabel('Quantity for PEN-0001', { exact:true }).fill('11'); await expect(page.getByRole('button', { name:'Save acknowledgment' })).toBeDisabled();
-  await page.getByLabel('Quantity for PEN-0001', { exact:true }).fill('8'); await page.getByRole('combobox', { name:'Response for PEN-0001', exact:true }).selectOption('Backordered'); await page.getByLabel('Quantity for PEN-0001', { exact:true }).fill('8');
-  await page.getByRole('combobox', { name:'Response for PEN-0002', exact:true }).selectOption('Rejected'); await expect(page.getByLabel('Quantity for PEN-0002', { exact:true })).toHaveValue('0');
-  await page.getByLabel('Rejection reason for PEN-0002', { exact:true }).fill('Out of stock');
-  await page.getByRole('button', { name:'Save acknowledgment', exact:true }).click();
-  await expect(page.locator('.workspace-notice')).toContainText('Acknowledgment saved');
-  expect(payload).toEqual({ orderId:'po-1', items:[{ itemId:'item-1', status:'Backordered', acknowledgedQuantity:8, rejectionReason:null }, { itemId:'item-2', status:'Rejected', acknowledgedQuantity:0, rejectionReason:'Out of stock' }] });
-  await expect(page.getByRole('combobox', { name:'Response for PEN-0001', exact:true })).toBeDisabled();
+test('order acknowledgments validate active lines and track the Amazon outcome', async ({ page }) => {
+  let payload: unknown;
+  const receipt = { orderId:order.id, state:'Submitted', transactionId:'TX-01', submittedAt:'2026-11-07T12:00:00Z' };
+  await page.route('**/api/purchase-orders/acknowledge', async route => {
+    payload = route.request().postDataJSON(); await route.fulfill({ status:202, json:receipt });
+  });
+  await page.route('**/api/purchase-orders/po-1/acknowledgement', route => payload ?
+    route.fulfill({ json:{ ...receipt, state:'Confirmed', amazonTransactionStatus:'Success' } }) : route.fallback());
+  await page.goto('/purchase-orders'); await page.getByRole('button', { name:order.amazonOrderNumber }).click();
+  const send = page.getByRole('button', { name:'Send acknowledgment to Amazon' });
+  await expect(send).toBeEnabled();
+  await page.getByLabel('Quantity for PEN-0001', { exact:true }).fill('11'); await expect(send).toBeDisabled();
+  await page.getByLabel('Response for PEN-0001').selectOption('Backordered');
+  await page.getByLabel('Quantity for PEN-0001', { exact:true }).fill('8'); await expect(send).toBeDisabled();
+  await page.getByLabel('Scheduled ship date for PEN-0001').fill('2026-11-09');
+  await page.getByLabel('Response for PEN-0002').selectOption('Rejected');
+  await page.getByLabel('Rejection reason for PEN-0002').selectOption('TemporarilyUnavailable');
+  await send.click();
+  expect(payload).toEqual({ orderId:order.id, items:[
+    { itemId:'item-1', status:'Backordered', acknowledgedQuantity:8, rejectionReason:null, scheduledShipDate:'2026-11-09T00:00:00Z' },
+    { itemId:'item-2', status:'Rejected', acknowledgedQuantity:0, rejectionReason:'TemporarilyUnavailable' },
+  ] });
+  await expect(page.getByText('Submitted', { exact:true })).toBeVisible();
+  await expect(send).toHaveCount(0);
+  await page.getByRole('button', { name:'Check acknowledgment status' }).click();
+  await expect(page.getByText('Confirmed', { exact:true })).toBeVisible();
 });
 
 test('Excel upload sends multipart field names and shows returned batch item errors', async ({ page }) => {
@@ -168,11 +180,17 @@ test('team creation is admin-only and sends the selected role', async ({ page })
   await page.getByLabel('Username', { exact:true }).fill('New member'); await page.getByLabel('Email', { exact:true }).fill('member@example.test'); await page.getByLabel('Initial password', { exact:true }).fill('fixture-password'); await page.getByRole('combobox', { name:'Role', exact:true }).selectOption('Admin'); await page.getByRole('button', { name:'Create team member', exact:true }).click(); await expect(page.locator('.workspace-notice')).toContainText('Team member created'); expect(payload).toEqual({ username:'New member', email:'member@example.test', password:'fixture-password', role:'Admin' });
 });
 
-test('non-admin does not fetch credentials or see account and application write controls', async ({ page }) => {
-  await mockApi(page, 'User'); const credentialRequests: string[] = [];
-  page.on('request', r => { if (['/api/amazon-credentials','/api/vendor-accounts/credentials'].includes(new URL(r.url()).pathname)) credentialRequests.push(r.url()); });
-  await page.goto('/integration'); await expect(page.getByRole('heading', { name:'Connect a vendor account' })).toBeVisible(); await expect(page.getByRole('button', { name:'Save application credentials' })).toHaveCount(0); expect(credentialRequests).toEqual([]);
-  await page.goto('/vendor-accounts'); await expect(page.getByRole('button', { name:'Add account', exact:true })).toHaveCount(0); await page.getByRole('button', { name:'Pentanela Egypt', exact:true }).click(); await expect(page.getByLabel('Account name', { exact:true })).toBeDisabled(); await expect(page.getByRole('button', { name:'Save account', exact:true })).toHaveCount(0);
+test('agents use their assignments and cannot open account or credential administration', async ({ page }) => {
+  await mockApi(page, 'Agent');
+  const requests: string[] = [];
+  page.on('request', r => requests.push(new URL(r.url()).pathname));
+  for (const url of ['/integration','/vendor-accounts','/employees']) {
+    await page.goto(url); await expect(page).toHaveURL('/dashboard');
+    await expect(page.getByRole('heading', { name:'Your assigned accounts' })).toBeVisible();
+    await expect(page.getByRole('link', { name:'Amazon connection', exact:true })).toHaveCount(0);
+  }
+  expect(requests).toContain('/api/vendor-accounts/assigned');
+  for (const path of ['/api/vendor-accounts','/api/vendor-accounts/credentials','/api/amazon-credentials/status','/api/auth/users']) expect(requests).not.toContain(path);
 });
 
 test('switching account closes stale detail and draft panels', async ({ page }) => {

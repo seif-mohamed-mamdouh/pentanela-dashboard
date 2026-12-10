@@ -1,0 +1,51 @@
+<section class="panel workflow-panel"><div class="panel-heading"><h2>Amazon finance</h2></div>
+  <label class="form-field workflow-choice">Finance view<select [ngModel]="kind()" (ngModelChange)="select($event)">
+    @for (key of options(); track key) { <option [value]="key">{{ reports[key].title }}</option> }
+  </select></label>
+  @if (kind() === 'transactions') { <app-transaction-lookup [accountId]="account().id" /> }
+  @else {
+    <form #form="ngForm" (ngSubmit)="search()"><fieldset [disabled]="busy()"><div class="form-grid">
+      @if (kind() === 'customers') {
+        <label class="form-field full-width">Purchase order number (optional)<input name="po" [(ngModel)]="po" pattern="[A-Za-z0-9]+" maxlength="256">
+          <small>Look up one India customer invoice by PO, or search a creation window of up to seven days.</small></label>
+      }
+      @if (kind() !== 'customers' || !po.trim()) {
+        <label class="form-field">{{ kind() === 'missing' ? 'Shipped after' : kind() === 'invoices' ? 'Issued from' : kind() === 'customers' ? 'Created after' : 'Paid from' }} (local time)
+          <input type="datetime-local" name="from" [(ngModel)]="from"></label>
+        <label class="form-field">{{ kind() === 'missing' ? 'Shipped before' : kind() === 'invoices' ? 'Issued to' : kind() === 'customers' ? 'Created before' : 'Paid to' }} (local time)
+          <input type="datetime-local" name="to" [(ngModel)]="to"></label>
+      }
+      @if (kind() === 'invoices') { <label class="form-field">Modified after (optional, local time)<input type="datetime-local" name="modified" [(ngModel)]="modified"></label> }
+      @if (kind() === 'missing') { <label class="form-field">Grace period in days<input type="number" name="grace" [(ngModel)]="grace" min="0" max="30" step="1" required></label> }
+    </div>
+    @if (kind() === 'customers') {
+      <details class="format-help"><summary>Customer invoice search options</summary><div class="form-grid">
+        <label class="form-field">Shipping API version<select name="shippingVersion" [(ngModel)]="customerVersion"><option>2021-12-28</option><option>v1</option></select></label>
+        @if (!po.trim()) {
+          <label class="form-field">Ship-from party (optional)<input name="shipFrom" [(ngModel)]="shipFrom" maxlength="256"></label>
+          <label class="form-field">Results per page<input type="number" name="limit" [(ngModel)]="documentLimit" min="1" max="100" step="1" placeholder="Amazon default"></label>
+          <label class="form-field">Date order<select name="sort" [(ngModel)]="sortOrder"><option value="">Amazon default</option><option value="ASC">Oldest first</option><option value="DESC">Newest first</option></select></label>
+        }
+      </div></details>
+    }
+    <button class="primary-button mt-4" [disabled]="busy() || form.invalid">{{ busy() ? 'Searching…' : kind() === 'missing' ? 'Check shipped orders' : 'Search Amazon' }}</button></fieldset></form>
+    @if (error()) { <p role="alert" class="inline-error">{{ error() }}</p> }
+    @if (page(); as p) {
+      <div class="panel-heading mt-5"><h3>{{ reports[kind()].title }}</h3><span class="muted">Page {{ pageNumber() }}</span></div>
+      @if (p.note) { <p class="section-note">{{ p.note }}</p> }
+      @if (p.rows.length) {
+        <div class="table-scroller" tabindex="0" role="region" [attr.aria-label]="reports[kind()].title"><table>
+          <thead><tr>@for (heading of reports[kind()].columns; track heading) { <th>{{ heading }}</th> }</tr></thead>
+          <tbody>@for (row of p.rows; track $index) { <tr>@for (cell of row.cells; track $index; let i = $index) {
+            <td>@if (i === 0 && row.id) { <button class="record-link" (click)="detail.set(row.id)">{{ cell }}</button> }
+              @else if (i === 1 && row.document?.content) { <button class="text-button" (click)="download(row)">Download PDF</button> } @else { {{ cell }} }</td>
+          }</tr> }</tbody>
+        </table></div>
+      } @else { <p class="section-note" role="status">No matching records on this page.</p> }
+      @if (p.next) { <button class="secondary-button mt-4" [disabled]="busy()" (click)="read(true)">Next page</button> }
+    }
+  }
+</section>
+@for (id of detail() ? [detail()] : []; track id) {
+  <app-finance-detail [accountId]="account().id" [kind]="kind() === 'invoices' ? 'invoices' : 'remittances'" [recordId]="id" (closed)="detail.set('')" />
+}

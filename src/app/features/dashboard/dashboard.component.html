@@ -16,7 +16,7 @@
   </button>
 </section>
 <div class="scope-line">
-  <span><span class="scope-dot"></span>Company-wide overview</span
+  <span><span class="scope-dot"></span>{{ isAdmin() ? 'Company-wide overview' : 'Assigned accounts overview' }}</span
   ><span>{{
     refreshedAt()
       ? "Updated " + (refreshedAt() | date: "shortTime")
@@ -26,7 +26,7 @@
 @if (context.selected()) {
   <p class="scope-explanation">
     Working account: <strong>{{ context.selected()?.name }}</strong
-    >. Overview totals include all accounts.
+    >. {{ isAdmin() ? 'Overview totals include all accounts.' : 'Overview totals include your assigned catalog accounts.' }}
   </p>
 }
 @if (error()) {
@@ -34,9 +34,10 @@
     <app-icon name="alert" />{{ error() }}
   </div>
 }
+@if (metrics().length) {
 <section
   class="metrics-strip"
-  aria-label="Company-wide metrics"
+  [attr.aria-label]="isAdmin() ? 'Company-wide metrics' : 'Assigned account metrics'"
   [attr.aria-busy]="loading()"
 >
   @for (metric of metrics(); track metric.label) {
@@ -59,6 +60,8 @@
     </a>
   }
 </section>
+}
+@if (isAdmin()) {
 <div class="dashboard-grid">
   <div class="min-w-0 space-y-6">
     <section class="panel">
@@ -261,8 +264,8 @@
             </dd>
           </div>
           <div>
-            <dt>Live Amazon sync</dt>
-            <dd>Not verified</dd>
+            <dt>Amazon purchase orders</dt>
+            <dd><a class="text-link" routerLink="/purchase-orders">Sync and review orders</a></dd>
           </div>
         </dl>
         <a class="secondary-button w-full mt-5" routerLink="/integration"
@@ -310,6 +313,20 @@
     </section>
   </div>
 </div>
+} @else {
+  <section class="panel workflow-panel"><h2>Your assigned accounts</h2>
+    <div class="attention-list">
+      @for (account of assigned(); track account.id) {
+        <div class="attention-row"><strong class="attention-name">{{ account.name }}</strong>
+          @if (account.catalogAccess) { <a class="text-link" routerLink="/products" (click)="context.choose(account)">Open catalog</a> }
+          @if (account.invoiceAccess) { <a class="text-link" routerLink="/bulk-invoices" (click)="context.choose(account)">Open invoices</a> }
+        </div>
+      } @empty {
+        @if (accountsReady()) { <p class="section-note">Accounts appear here when your administrator grants catalog or invoice access.</p> }
+      }
+    </div>
+  </section>
+}
 <p class="data-note">
   <app-icon name="info" [size]="14" />Totals reflect saved workspace records.
 </p>

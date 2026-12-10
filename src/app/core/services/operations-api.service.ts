@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
-  ProductDto, CreateProductRequest, PurchaseOrderDto, AcknowledgeItemRequest,
+  ProductDto, CreateProductRequest, PurchaseOrderDto, AcknowledgeItemRequest, OrderAcknowledgement, OrderSyncRequest, OrderSyncResult,
   BulkUploadBatchDto, BulkUploadItemInput, CreateUserRequest, UserDto,
   AmazonCredentialDto, SaveAmazonCredentialRequest, ProfileCredentialDetailsDto,
   BulkProfileCredentialUploadRequest, BulkProfileCredentialUploadResult,
@@ -17,8 +17,12 @@ export class OperationsApiService {
   deleteProduct(id: string): Observable<void> { return this.http.delete<void>(`/api/products/${encodeURIComponent(id)}`); }
   orders(params: HttpParams): Observable<PurchaseOrderDto[]> { return this.http.get<PurchaseOrderDto[]>('/api/purchase-orders', { params }); }
   order(id: string): Observable<PurchaseOrderDto> { return this.http.get<PurchaseOrderDto>(`/api/purchase-orders/${encodeURIComponent(id)}`); }
-  acknowledge(orderId: string, items: AcknowledgeItemRequest[]): Observable<{ success: boolean; message: string }> {
-    return this.http.post<{ success: boolean; message: string }>('/api/purchase-orders/acknowledge', { orderId, items });
+  syncOrders(request: OrderSyncRequest) { return this.http.post<OrderSyncResult>('/api/purchase-orders/sync', request); }
+  acknowledgement(orderId: string) {
+    return this.http.get<OrderAcknowledgement>('/api/purchase-orders/' + encodeURIComponent(orderId) + '/acknowledgement', { cache: 'no-store' });
+  }
+  acknowledge(orderId: string, items: AcknowledgeItemRequest[]): Observable<OrderAcknowledgement> {
+    return this.http.post<OrderAcknowledgement>('/api/purchase-orders/acknowledge', { orderId, items });
   }
   batches(vendorId: string): Observable<BulkUploadBatchDto[]> { return this.http.get<BulkUploadBatchDto[]>(`/api/bulk-upload/vendor/${encodeURIComponent(vendorId)}`); }
   batch(id: string): Observable<BulkUploadBatchDto> { return this.http.get<BulkUploadBatchDto>(`/api/bulk-upload/batches/${encodeURIComponent(id)}`); }
@@ -36,6 +40,7 @@ export class OperationsApiService {
     const path = useGtinExemption ? '/api/bulk-upload/gtin-exempt/excel' : '/api/bulk-upload/excel';
     return this.http.post<BulkUploadBatchDto>(path, form);
   }
+  user(id: string) { return this.http.get<UserDto>('/api/auth/users/' + encodeURIComponent(id), { cache: 'no-store' }); }
   users(): Observable<UserDto[]> { return this.http.get<UserDto[]>('/api/auth/users'); }
   createUser(request: CreateUserRequest): Observable<UserDto> { return this.http.post<UserDto>('/api/auth/users', request); }
   credential(): Observable<AmazonCredentialDto | null> { return this.http.get<AmazonCredentialDto | null>('/api/amazon-credentials'); }
