@@ -1,0 +1,174 @@
+<fieldset [disabled]="busy()">
+  <form class="listing-query" (ngSubmit)="search()">
+    <label class="form-field"
+      >Search types by
+      <select name="typeSearch" [(ngModel)]="mode">
+        <option value="keywords">Keywords</option>
+        <option value="itemName">Item name</option>
+      </select>
+    </label>
+    <label class="form-field grow"
+      >{{ mode === "keywords" ? "Keywords" : "Item name" }}
+      <input
+        name="typeQuery"
+        [(ngModel)]="query"
+        maxlength="500"
+        placeholder="e.g. ceramic coffee mug"
+      />
+    </label>
+    <button class="secondary-button">Find product types</button>
+  </form>
+  <form
+    (ngSubmit)="load(typeName)"
+    (input)="definition.set(null)"
+    (change)="definition.set(null)"
+  >
+    <div class="listing-query">
+      <label class="form-field grow"
+        >Type code
+        <input
+          name="typeCode"
+          [(ngModel)]="typeName"
+          maxlength="100"
+          placeholder="e.g. DRINKING_CUP"
+          required
+        />
+      </label>
+      <label class="form-field"
+        >Definition requirements
+        <select name="requirements" [(ngModel)]="options.requirements">
+          @for (choice of requirements | keyvalue; track choice.key) {
+            <option [value]="choice.key">{{ choice.value }}</option>
+          }
+        </select>
+      </label>
+      <button class="secondary-button" [disabled]="!typeName.trim()">
+        View definition
+      </button>
+    </div>
+    <details class="report-details">
+      <summary>Language, version and parentage</summary>
+      <div class="form-grid">
+        <label class="form-field"
+          >Locale<input
+            name="locale"
+            [(ngModel)]="options.locale"
+            maxlength="35"
+            placeholder="Marketplace default"
+        /></label>
+        <label class="form-field"
+          >Search locale<input
+            name="searchLocale"
+            [(ngModel)]="searchLocale"
+            maxlength="35"
+            placeholder="Marketplace default"
+        /></label>
+        <label class="form-field"
+          >Product type version<input
+            name="version"
+            [(ngModel)]="options.productTypeVersion"
+            maxlength="100"
+            placeholder="Latest"
+        /></label>
+        <label class="form-field"
+          >Enforce requirements
+          <select name="enforced" [(ngModel)]="options.requirementsEnforced">
+            <option value="ENFORCED">Yes</option>
+            <option value="NOT_ENFORCED">No</option>
+          </select>
+        </label>
+        <label class="form-field"
+          >Parentage level
+          <select name="parentage" [(ngModel)]="options.parentageLevel">
+            <option value="">Amazon default</option>
+            <option value="NONE">None</option>
+            <option value="PARENT">Parent</option>
+            <option value="CHILD">Child</option>
+          </select>
+        </label>
+      </div>
+    </details>
+  </form>
+  @if (results(); as types) {
+    <div class="type-list" aria-label="Matching product types" role="group">
+      @for (type of types; track type.name) {
+        <button
+          class="secondary-button"
+          type="button"
+          (click)="load(type.name)"
+          [attr.aria-pressed]="typeName === type.name"
+        >
+          {{ type.displayName || type.name }}
+          @if (type.displayName) {
+            <small>{{ type.name }}</small>
+          }
+        </button>
+      } @empty {
+        <p class="listing-note" role="status">
+          No product types matched your search.
+        </p>
+      }
+    </div>
+  }
+  @if (busy()) {
+    <p class="listing-note" role="status">Loading product types from Amazon…</p>
+  }
+  @if (error()) {
+    <p class="inline-error" role="alert">{{ error() }}</p>
+  }
+  @if (definition(); as data) {
+    <div class="report-line">
+      <h3>{{ data.displayName || data.productType }}</h3>
+      <button class="primary-button" type="button" (click)="choose(data)">
+        {{ useLabel() }}
+      </button>
+    </div>
+    <dl class="operating-facts">
+      <div>
+        <dt>Product type</dt>
+        <dd>{{ data.productType }}</dd>
+      </div>
+      <div>
+        <dt>Requirements</dt>
+        <dd>{{ requirements[data.requirements || options.requirements] }}</dd>
+      </div>
+      @if (data.productTypeVersion?.version; as version) {
+        <div>
+          <dt>Version</dt>
+          <dd>{{ version }}</dd>
+        </div>
+      }
+      @if (data.schema?.link?.resource; as url) {
+        @if (url.startsWith("https://")) {
+          <div>
+            <dt>Amazon schema</dt>
+            <dd>
+              <a
+                class="record-link"
+                target="_blank"
+                rel="noopener noreferrer"
+                [href]="url"
+                >Open schema</a
+              >
+            </dd>
+          </div>
+        }
+      }
+    </dl>
+    @for (group of data.propertyGroups | keyvalue; track group.key) {
+      <details class="property-group">
+        <summary>
+          {{ group.value.title || group.key }} ({{
+            group.value.propertyNames?.length || 0
+          }})
+        </summary>
+        <p class="listing-note">{{ group.value.description }}</p>
+        <code>{{ group.value.propertyNames?.join(", ") }}</code>
+      </details>
+    }
+    <details class="report-details">
+      <summary>Full product type definition</summary>
+      <pre tabindex="0">{{ data | json }}</pre>
+    </details>
+  }
+</fieldset>

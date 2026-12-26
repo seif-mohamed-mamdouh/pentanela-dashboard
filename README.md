@@ -30,7 +30,11 @@ The production build is written to dist/Pentanela/browser. The Playwright suite 
 - Branded sign-in, overview, account directory, and application configuration.
 - Vendor creation, editing, deletion, token exchange tests, and masked credential inspection.
 - Product creation, details, confirmed deletion, server search, status filtering, and pagination.
+- Administrator Amazon listings at `/listings`, including SKU lookup, filtered search, product type definitions and schema links. Open a saved product to look up its SKU in the corresponding vendor account.
+- Listing creation and replacement, individual attribute edits and confirmed deletion. A new preview is required after draft changes. Amazon acceptance means processing has started. Refresh the SKU to check the result.
+- Catalog searches, ASIN lookups and older Excel imports follow server-issued price rechecks and merge updated prices by ASIN.
 - Amazon purchase order sync by creation or change date, per-line acknowledgments and transaction status.
+- Administrators can read live Amazon purchase orders and status by eight-character order number without changing saved orders.
 - Daily warehouse and cross-marketplace inventory comparisons, including missing and unavailable stock.
 - Hourly below-cost sales alerts and administrator-managed ASIN unit costs.
 - Direct Fulfillment and Retail Procurement invoice submissions, credit notes and linked corrections. Retail users can load a JSON export, review its documents and reopen just the skipped inputs after submission.
@@ -60,5 +64,7 @@ Serve Angular and /api behind the same HTTPS origin. Configure /api routing befo
 The logo is preserved as uploaded. Its artwork spells Pentanela; existing application copy retains Pentanela.
 
 ## Integration checks
+
+The listing, product type and live order screens require the companion backend routes from `ec52631` and Amazon authorization for the chosen vendor. Run `npm test -- tests/amazon-listings.spec.ts` for the mocked workflows. Use an authorized test account to check live permissions before publishing changes.
 
 Browser tests intercept API calls, including every mutation. They verify request bodies, multipart field names, template downloads, conflict recovery, deletion confirmation, secret-preserving account updates, Amazon acknowledgment states, inventory report polling, sales costs, both invoice workflows, finance pagination, profile import results, session expiry, account changes, and desktop/mobile accessibility. No live business records are created by the suite. A separate unauthenticated connectivity check confirmed HTTP 401 from the hosted session endpoint and through the development proxy; authenticated live workflows require a real employee session.

@@ -18,7 +18,9 @@ test("overview uses backend values, honest status, fixed navigation and dismissi
   await expect(
     page.getByText("Credentials configured", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Sync and review orders" })).toHaveAttribute("href", "/purchase-orders");
+  await expect(
+    page.getByRole("link", { name: "Sync and review orders" }),
+  ).toHaveAttribute("href", "/purchase-orders");
   await expect(page.locator(".health-ring")).toHaveAttribute(
     "aria-label",
     "8 verified, 3 need review, 1 inactive",
@@ -309,6 +311,7 @@ for (const width of [320, 390, 768, 1024, 1440]) {
         "/vendor-accounts",
         "/integration",
         "/products",
+        "/listings",
         "/asin-imports",
         "/inventory",
         "/sales-alerts",
@@ -335,6 +338,7 @@ for (const path of [
   "/vendor-accounts",
   "/integration",
   "/products",
+  "/listings",
   "/asin-imports",
   "/purchase-orders",
   "/inventory",

@@ -56,6 +56,15 @@ export const routes: Routes = [
         },
       },
       {
+        path: "listings",
+        title: "Amazon listings | Pentanela",
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import("./features/listings/listings.component").then(
+            (c) => c.ListingsComponent,
+          ),
+      },
+      {
         path: "asin-imports",
         children: [
           {
@@ -83,33 +92,49 @@ export const routes: Routes = [
         data: {
           kind: "orders",
           title: "Purchase orders",
-          description: "Sync Amazon purchase orders and track line acknowledgments.",
+          description:
+            "Sync Amazon purchase orders and track line acknowledgments.",
         },
       },
       {
         path: "inventory",
         title: "Inventory comparison | Pentanela",
-        loadComponent: () => import("./features/inventory/inventory.component").then(c => c.InventoryComponent),
+        loadComponent: () =>
+          import("./features/inventory/inventory.component").then(
+            (c) => c.InventoryComponent,
+          ),
       },
       {
         path: "sales-alerts",
         title: "Selling price alerts | Pentanela",
-        loadComponent: () => import("./features/sales-alerts/sales-alerts.component").then(c => c.SalesAlertsComponent),
+        loadComponent: () =>
+          import("./features/sales-alerts/sales-alerts.component").then(
+            (c) => c.SalesAlertsComponent,
+          ),
       },
       {
         path: "my-account",
         title: "My account | Pentanela",
-        loadComponent: () => import("./features/auth/my-account.component").then(c => c.MyAccountComponent),
+        loadComponent: () =>
+          import("./features/auth/my-account.component").then(
+            (c) => c.MyAccountComponent,
+          ),
       },
       {
         path: "bulk-invoices",
         title: "Bulk invoices | Pentanela",
-        loadComponent: () => import("./features/bulk-invoices/invoices.component").then(c => c.InvoicesComponent),
+        loadComponent: () =>
+          import("./features/bulk-invoices/invoices.component").then(
+            (c) => c.InvoicesComponent,
+          ),
       },
       {
         path: "bulk-invoices/:submissionId",
         title: "Invoice submission | Pentanela",
-        loadComponent: () => import("./features/bulk-invoices/submission.component").then(c => c.SubmissionComponent),
+        loadComponent: () =>
+          import("./features/bulk-invoices/submission.component").then(
+            (c) => c.SubmissionComponent,
+          ),
       },
       {
         path: "bulk-upload",

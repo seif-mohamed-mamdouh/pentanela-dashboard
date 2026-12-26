@@ -12,16 +12,16 @@ Vendor and application credential management is shown to administrators. Product
 
 ### Endpoint coverage
 
-| Screen | Integrated operations |
-| --- | --- |
-| Sign in / session | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout` |
-| Overview | `GET /api/dashboard/summary` |
-| Vendor directory | `GET`, `POST /api/vendor-accounts`; `GET`, `PUT`, `DELETE /api/vendor-accounts/{id}`; `POST /api/vendor-accounts/{id}/test-connection`; `GET /api/vendor-accounts/{id}/credentials` |
-| Products | `GET`, `POST /api/products`; `GET`, `DELETE /api/products/{id}` |
-| Purchase orders | `GET /api/purchase-orders`, `GET /api/purchase-orders/{id}`, `POST /api/purchase-orders/acknowledge` |
-| Bulk uploads | `POST /api/bulk-upload`, `POST /api/bulk-upload/excel`, `GET /api/bulk-upload/template/excel`, `GET /api/bulk-upload/vendor/{vendorAccountId}`, `GET /api/bulk-upload/batches/{id}`, `POST /api/bulk-upload/batches/{id}/refresh` |
+| Screen            | Integrated operations                                                                                                                                                                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign in / session | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`                                                                                                                                                                                                                                                     |
+| Overview          | `GET /api/dashboard/summary`                                                                                                                                                                                                                                                                                            |
+| Vendor directory  | `GET`, `POST /api/vendor-accounts`; `GET`, `PUT`, `DELETE /api/vendor-accounts/{id}`; `POST /api/vendor-accounts/{id}/test-connection`; `GET /api/vendor-accounts/{id}/credentials`                                                                                                                                     |
+| Products          | `GET`, `POST /api/products`; `GET`, `DELETE /api/products/{id}`                                                                                                                                                                                                                                                         |
+| Purchase orders   | `GET /api/purchase-orders`, `GET /api/purchase-orders/{id}`, `POST /api/purchase-orders/acknowledge`                                                                                                                                                                                                                    |
+| Bulk uploads      | `POST /api/bulk-upload`, `POST /api/bulk-upload/excel`, `GET /api/bulk-upload/template/excel`, `GET /api/bulk-upload/vendor/{vendorAccountId}`, `GET /api/bulk-upload/batches/{id}`, `POST /api/bulk-upload/batches/{id}/refresh`                                                                                       |
 | Amazon connection | `GET`, `POST /api/amazon-credentials`; `GET /api/amazon-credentials/status`; `GET /api/vendor-accounts/credentials`; `POST /api/vendor-accounts/upload-credentials`; `POST /api/vendor-accounts/upload-credentials-file`; `GET /api/vendor-accounts/template/csv`; `POST /api/vendor-accounts/validate-all-credentials` |
-| Team members | `GET`, `POST /api/auth/users` |
+| Team members      | `GET`, `POST /api/auth/users`                                                                                                                                                                                                                                                                                           |
 
 ### Request behavior
 

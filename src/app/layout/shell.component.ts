@@ -77,7 +77,7 @@ import { IconComponent } from "../shared/icon.component";
             <app-icon name="close" />
           </button>
         </div>
-       
+
         <p class="nav-label">WORKSPACE</p>
         <nav aria-label="Main navigation" class="nav-stack">
           @for (item of visibleNavigation(); track item.path) {
@@ -92,13 +92,14 @@ import { IconComponent } from "../shared/icon.component";
         </nav>
         <p class="nav-label nav-label-secondary">MANAGEMENT</p>
         <nav aria-label="Management" class="nav-stack">
-          @if (isAdmin()) { <a
-            routerLink="/integration"
-            routerLinkActive="active"
-            ariaCurrentWhenActive="page"
-            class="nav-link"
-            ><app-icon name="link" /><span>Amazon connection</span></a
-          >
+          @if (isAdmin()) {
+            <a
+              routerLink="/integration"
+              routerLinkActive="active"
+              ariaCurrentWhenActive="page"
+              class="nav-link"
+              ><app-icon name="link" /><span>Amazon connection</span></a
+            >
             <a
               routerLink="/employees"
               routerLinkActive="active"
@@ -107,10 +108,15 @@ import { IconComponent } from "../shared/icon.component";
               ><app-icon name="users" /><span>Team members</span></a
             >
           }
-          <a routerLink="/my-account" routerLinkActive="active" ariaCurrentWhenActive="page" class="nav-link"><app-icon name="shield" /><span>My account</span></a>
+          <a
+            routerLink="/my-account"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            class="nav-link"
+            ><app-icon name="shield" /><span>My account</span></a
+          >
         </nav>
         <div class="sidebar-bottom">
-          
           <button
             class="sidebar-logout"
             type="button"
@@ -121,7 +127,6 @@ import { IconComponent } from "../shared/icon.component";
               signingOut() ? "Signing out…" : "Sign out"
             }}</span>
           </button>
-          
         </div>
       </aside>
       <div class="app-main" [attr.inert]="mobile() && drawerOpen() ? '' : null">
@@ -160,7 +165,9 @@ import { IconComponent } from "../shared/icon.component";
                       ? "Loading accounts…"
                       : vendorsError()
                         ? "Accounts unavailable"
-                        : isAdmin() ? "All vendor accounts" : "All assigned accounts"
+                        : isAdmin()
+                          ? "All vendor accounts"
+                          : "All assigned accounts"
                   }}
                 </option>
                 @for (vendor of vendors(); track vendor.id) {
@@ -182,8 +189,8 @@ import { IconComponent } from "../shared/icon.component";
               }
             </button>
             <div class="user-chip">
-              <span class="user-avatar">{{ initials() }}</span
-              ><span class="user-chip-text"
+              <span class="user-avatar">{{ initials() }}</span><span
+                class="user-chip-text"
                 ><b>{{ auth.user()?.username || "Employee" }}</b
                 ><small>{{
                   isAdmin() ? "Administrator" : "Agent"
@@ -276,6 +283,7 @@ export class ShellComponent implements OnInit {
     { path: "/dashboard", icon: "grid", label: "Overview" },
     { path: "/vendor-accounts", icon: "accounts", label: "Vendor accounts" },
     { path: "/products", icon: "box", label: "Products" },
+    { path: "/listings", icon: "listings", label: "Amazon listings" },
     { path: "/asin-imports", icon: "search", label: "ASIN imports" },
     { path: "/inventory", icon: "inventory", label: "Inventory comparison" },
     { path: "/sales-alerts", icon: "bell", label: "Selling price alerts" },
@@ -283,19 +291,27 @@ export class ShellComponent implements OnInit {
     { path: "/bulk-invoices", icon: "invoice", label: "Bulk invoices" },
     { path: "/bulk-upload", icon: "upload", label: "Bulk uploads" },
   ];
-  readonly visibleNavigation = computed(() => this.navigation.filter(item => {
-    if (this.isAdmin() || item.path === "/dashboard") return true;
-    if (item.path === "/vendor-accounts") return false;
-    return item.path === "/bulk-invoices" ? this.service.invoiceAccounts().length > 0 : this.service.catalogAccounts().length > 0;
-  }));
+  readonly visibleNavigation = computed(() =>
+    this.navigation.filter((item) => {
+      if (this.isAdmin() || item.path === "/dashboard") return true;
+      if (item.path === "/vendor-accounts" || item.path === "/listings")
+        return false;
+      return item.path === "/bulk-invoices"
+        ? this.service.invoiceAccounts().length > 0
+        : this.service.catalogAccounts().length > 0;
+    }),
+  );
   readonly sectionTitle = computed(() => {
     const [path] = this.routePath().split(/[?#]/);
-    return [
-      ...this.navigation,
-      { path: "/my-account", label: "My account" },
-      { path: "/integration", label: "Amazon connection" },
-      { path: "/employees", label: "Team members" },
-    ].find((item) => path === item.path || path.startsWith(`${item.path}/`))?.label || "Overview";
+    return (
+      [
+        ...this.navigation,
+        { path: "/my-account", label: "My account" },
+        { path: "/integration", label: "Amazon connection" },
+        { path: "/employees", label: "Team members" },
+      ].find((item) => path === item.path || path.startsWith(`${item.path}/`))
+        ?.label || "Overview"
+    );
   });
   private previousOverflow = "";
   ngOnInit(): void {
@@ -356,7 +372,9 @@ export class ShellComponent implements OnInit {
         ? `${vendor.name || vendor.vendorCode} selected`
         : "All accounts selected",
       this.routePath().startsWith("/dashboard")
-        ? (this.isAdmin() ? "The overview totals remain company-wide." : "Overview totals cover your assigned catalog accounts.")
+        ? this.isAdmin()
+          ? "The overview totals remain company-wide."
+          : "Overview totals cover your assigned catalog accounts."
         : "",
     );
   }

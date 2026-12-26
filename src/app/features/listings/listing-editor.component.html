@@ -1,0 +1,389 @@
+<section
+  class="panel workflow-panel"
+  aria-labelledby="listing-heading"
+  [attr.aria-busy]="busy()"
+>
+  <div class="panel-heading">
+    <h2 id="listing-heading">
+      {{ mode === "put" && !listing() && !published ? "New listing" : sku }}
+    </h2>
+    <button
+      class="secondary-button"
+      type="button"
+      [disabled]="busy()"
+      (click)="close()"
+    >
+      Back to listings
+    </button>
+  </div>
+  @if (listing(); as item) {
+    @if (!published) {
+      @let summary = item.summaries?.[0];
+      <h3>{{ summary?.itemName || "Amazon listing" }}</h3>
+      <dl class="operating-facts">
+        <div>
+          <dt>ASIN</dt>
+          <dd>{{ summary?.asin || "—" }}</dd>
+        </div>
+        <div>
+          <dt>Product type</dt>
+          <dd>
+            {{
+              summary?.productType || item.productTypes?.[0]?.productType || "—"
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>Status</dt>
+          <dd>{{ summary?.status?.join(", ") || "—" }}</dd>
+        </div>
+        <div>
+          <dt>Last updated</dt>
+          <dd>{{ (summary?.lastUpdatedDate | date: "medium") || "—" }}</dd>
+        </div>
+      </dl>
+      <app-listing-issues [issues]="item.issues" />
+      @if (mode === "view") {
+        <div class="action-row mt-5">
+          <button type="button" class="primary-button" (click)="edit('patch')">
+            Edit attributes
+          </button>
+          <button type="button" class="secondary-button" (click)="edit('put')">
+            Replace listing
+          </button>
+          <button type="button" class="secondary-button" (click)="load()">
+            Refresh listing
+          </button>
+          <button type="button" class="danger-button" (click)="edit('delete')">
+            Delete listing
+          </button>
+        </div>
+        <h3 class="mt-6 mb-2">Attributes</h3>
+        @for (attr of item.attributes | keyvalue; track attr.key) {
+          <div class="attribute-row">
+            <details class="property-group grow">
+              <summary>{{ attr.key }}</summary>
+              <pre tabindex="0">{{ attr.value | json }}</pre>
+            </details>
+            <button
+              class="text-button"
+              type="button"
+              (click)="edit('patch', attr.key)"
+              [attr.aria-label]="'Edit ' + attr.key"
+            >
+              Edit
+            </button>
+          </div>
+        } @empty {
+          <p class="listing-note">
+            Amazon returned no attributes for this SKU.
+          </p>
+        }
+      }
+      <details class="report-details">
+        <summary>Full Amazon listing data</summary>
+        <pre tabindex="0">{{ item | json }}</pre>
+      </details>
+    }
+  }
+  @if (!published && mode === "delete") {
+    <div class="confirmation-box">
+      <p>
+        Delete SKU <b>{{ sku }}</b> on Amazon for
+        <b>{{ account().name }}</b> ({{
+          account().marketplaceName || account().marketplaceId
+        }})? This action cannot be undone here.
+      </p>
+      <div class="action-row">
+        <button
+          class="danger-button"
+          type="button"
+          (click)="remove()"
+          [disabled]="busy()"
+        >
+          Confirm delete listing
+        </button>
+        <button
+          class="secondary-button"
+          type="button"
+          (click)="edit('view')"
+          [disabled]="busy()"
+        >
+          Keep listing
+        </button>
+      </div>
+    </div>
+  }
+  @if (!published && (mode === "patch" || mode === "put")) {
+    <fieldset [disabled]="busy() || confirming">
+      <p class="listing-note">
+        @if (mode === "patch") {
+          Update individual top-level attributes. Other attributes stay
+          unchanged.
+        } @else {
+          A full submission creates this SKU or replaces its existing
+          attributes. Include every attribute you want to keep.
+        }
+      </p>
+      <div (input)="clearResult()" (change)="clearResult()">
+        <div class="form-grid">
+          @if (!listing()) {
+            <label class="form-field"
+              >Vendor SKU<input
+                [(ngModel)]="sku"
+                maxlength="100"
+                autocomplete="off"
+                required
+            /></label>
+          }
+          <label class="form-field"
+            >Product type<input
+              [(ngModel)]="productType"
+              placeholder="Amazon type code"
+              maxlength="100"
+              required
+          /></label>
+          @if (mode === "put") {
+            <label class="form-field"
+              >Listing requirements
+              <select [(ngModel)]="requirement">
+                @for (option of requirements | keyvalue; track option.key) {
+                  <option [value]="option.key">{{ option.value }}</option>
+                }
+              </select>
+            </label>
+          }
+          <label class="form-field"
+            >Issue locale<input
+              [(ngModel)]="locale"
+              placeholder="Marketplace default"
+              maxlength="35"
+          /></label>
+        </div>
+        <datalist id="listing-attributes">
+          @for (name of suggestions; track name) {
+            <option [value]="name"></option>
+          }
+        </datalist>
+        @if (mode === "put") {
+          <details class="report-details">
+            <summary>Add a text attribute</summary>
+            <p class="listing-note mt-3">
+              Use a text field from the Amazon definition, such as item_name.
+              The selected marketplace is included automatically.
+            </p>
+            <div class="listing-query">
+              <label class="form-field"
+                >Attribute name
+                <input
+                  list="listing-attributes"
+                  [(ngModel)]="textName"
+                  placeholder="item_name"
+                  maxlength="188"
+                />
+              </label>
+              <label class="form-field grow"
+                >Text value<input [(ngModel)]="textValue"
+              /></label>
+              <label class="form-field"
+                >Language tag (optional)<input
+                  [(ngModel)]="language"
+                  placeholder="e.g. en_US"
+                  maxlength="35"
+              /></label>
+              <button
+                type="button"
+                class="secondary-button"
+                (click)="addText()"
+              >
+                Add to attributes
+              </button>
+            </div>
+            @if (textError) {
+              <p role="alert" class="inline-error">{{ textError }}</p>
+            }
+          </details>
+          <label class="form-field"
+            >Attributes (JSON object)
+            <textarea
+              rows="8"
+              spellcheck="false"
+              [(ngModel)]="attributes"
+              placeholder="Enter the attributes object from your product type schema"
+              required
+            ></textarea>
+            <small
+              >Enter attribute names and values only. The product type and
+              requirements are included automatically.</small
+            >
+          </label>
+        } @else {
+          @for (row of changes; track row; let i = $index) {
+            <fieldset class="change-row">
+              <legend>Change {{ i + 1 }}</legend>
+              <div class="listing-query">
+                <label class="form-field"
+                  >Operation
+                  <select [(ngModel)]="row.op">
+                    <option value="replace">Replace</option>
+                    <option value="add">Add</option>
+                    <option value="merge">Merge</option>
+                    <option value="delete">Delete</option>
+                  </select>
+                </label>
+                <label class="form-field grow"
+                  >Attribute name
+                  <input
+                    list="listing-attributes"
+                    [(ngModel)]="row.name"
+                    (ngModelChange)="populate(row)"
+                    maxlength="188"
+                    placeholder="e.g. item_name"
+                  />
+                </label>
+                @if (changes.length > 1) {
+                  <button
+                    type="button"
+                    class="text-button"
+                    (click)="changes.splice(i, 1); clearResult()"
+                  >
+                    Remove change
+                  </button>
+                }
+              </div>
+              @if (row.op !== "delete") {
+                <app-attribute-text
+                  [name]="row.name"
+                  [json]="row.json"
+                  (edited)="row.json = $event; clearResult()"
+                />
+              }
+              <label class="form-field"
+                >Value (JSON){{ row.op === "delete" ? " · optional" : "" }}
+                <textarea
+                  [(ngModel)]="row.json"
+                  rows="5"
+                  spellcheck="false"
+                ></textarea>
+                <small
+                  >Choose an existing name to load its current value. Keep any
+                  required marketplace and language fields.</small
+                >
+              </label>
+            </fieldset>
+          }
+          <button
+            type="button"
+            class="secondary-button mt-3"
+            (click)="add()"
+            [disabled]="changes.length >= 100"
+          >
+            Add another change
+          </button>
+        }
+      </div>
+      <details
+        #finder
+        class="report-details"
+        (toggle)="finding.set(finder.open)"
+      >
+        <summary>Find a product type and check its schema</summary>
+        @if (finding()) {
+          <app-product-types
+            [accountId]="account().id"
+            [initialType]="productType"
+            [initialRequirements]="requirement"
+            useLabel="Use this product type"
+            (chosen)="choose($event); finder.open = false"
+          />
+        }
+      </details>
+      <div class="action-row">
+        <button type="button" class="primary-button" (click)="submit(true)">
+          Validate preview
+        </button>
+        @if (listing()) {
+          <button type="button" class="secondary-button" (click)="edit('view')">
+            Cancel edit
+          </button>
+        }
+        <span class="listing-note"
+          >Preview sends the draft to Amazon for validation only.</span
+        >
+      </div>
+    </fieldset>
+  }
+  @if (busy()) {
+    <p class="listing-note mt-4" role="status">Waiting for Amazon…</p>
+  }
+  @if (error()) {
+    <p class="inline-error" role="alert">{{ error() }}</p>
+    @if (mode === "view") {
+      <button type="button" class="secondary-button" (click)="load()">
+        Retry lookup
+      </button>
+    }
+  }
+  @if (receipt(); as result) {
+    <section class="mt-5" role="status">
+      <h3>
+        {{ isPreview ? "Validation preview" : "Amazon submission" }}
+        <span class="status-tag" [class.tag-green]="preview || published">{{
+          result.status
+        }}</span>
+      </h3>
+      @if (result.submissionId) {
+        <p class="listing-note">Submission ID {{ result.submissionId }}</p>
+      }
+      <app-listing-issues [issues]="result.issues" />
+      @if (published) {
+        <p class="listing-note">
+          Amazon accepted the submission for processing. Changes may take time
+          to appear.
+        </p>
+        @if (mode !== "delete") {
+          <button class="secondary-button mt-3" type="button" (click)="load()">
+            Check listing on Amazon
+          </button>
+        }
+      }
+    </section>
+  }
+  @if (preview; as draft) {
+    <details class="report-details">
+      <summary>Review validated request</summary>
+      <pre tabindex="0">{{ draft.body | json }}</pre>
+    </details>
+    @if (confirming) {
+      <div class="confirmation-box">
+        <p>
+          Publish to <b>{{ account().name }}</b> ({{
+            account().marketplaceName || account().marketplaceId
+          }}) for SKU <b>{{ draft.sku }}</b>?
+          @if (mode === "put") {
+            This creates the SKU or fully replaces its existing listing. Omitted
+            attributes can be lost.
+          } @else {
+            Only the specified attributes will change.
+          }
+        </p>
+        <div class="action-row">
+          <button class="primary-button" type="button" (click)="submit(false)">
+            Confirm publish
+          </button>
+          <button
+            class="secondary-button"
+            type="button"
+            (click)="confirming = false"
+          >
+            Keep editing
+          </button>
+        </div>
+      </div>
+    } @else {
+      <button type="button" class="primary-button" (click)="confirming = true">
+        Publish to Amazon
+      </button>
+    }
+  }
+</section>

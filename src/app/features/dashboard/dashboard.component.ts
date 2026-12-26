@@ -58,38 +58,45 @@ export class DashboardComponent implements OnInit {
       .filter((v) => vendorHealth(v) !== "connected")
       .slice(0, 4),
   );
-  readonly metrics = computed(() => [
-    {
-      label: "Vendor accounts",
-      value: this.summary()?.totalVendorAccounts,
-      detail: this.summary()
-        ? this.summary()!.activeVendorAccounts + " active accounts"
-        : "Account portfolio",
-      icon: "accounts",
-      path: "/vendor-accounts",
-    },
-    {
-      label: "Catalog products",
-      value: this.summary()?.totalProducts,
-      detail: "Across your portfolio",
-      icon: "box",
-      path: "/products",
-    },
-    {
-      label: "Open purchase orders",
-      value: this.summary()?.totalOpenPurchaseOrders,
-      detail: "New & acknowledged",
-      icon: "orders",
-      path: "/purchase-orders",
-    },
-    {
-      label: "Pending batches",
-      value: this.summary()?.pendingBatches,
-      detail: "Awaiting processing",
-      icon: "upload",
-      path: "/bulk-upload",
-    },
-  ].filter(metric => this.isAdmin() || (metric.path !== "/vendor-accounts" && this.accounts.catalogAccounts().length > 0)));
+  readonly metrics = computed(() =>
+    [
+      {
+        label: "Vendor accounts",
+        value: this.summary()?.totalVendorAccounts,
+        detail: this.summary()
+          ? this.summary()!.activeVendorAccounts + " active accounts"
+          : "Account portfolio",
+        icon: "accounts",
+        path: "/vendor-accounts",
+      },
+      {
+        label: "Catalog products",
+        value: this.summary()?.totalProducts,
+        detail: "Across your portfolio",
+        icon: "box",
+        path: "/products",
+      },
+      {
+        label: "Open purchase orders",
+        value: this.summary()?.totalOpenPurchaseOrders,
+        detail: "New & acknowledged",
+        icon: "orders",
+        path: "/purchase-orders",
+      },
+      {
+        label: "Pending batches",
+        value: this.summary()?.pendingBatches,
+        detail: "Awaiting processing",
+        icon: "upload",
+        path: "/bulk-upload",
+      },
+    ].filter(
+      (metric) =>
+        this.isAdmin() ||
+        (metric.path !== "/vendor-accounts" &&
+          this.accounts.catalogAccounts().length > 0),
+    ),
+  );
   ngOnInit(): void {
     this.reload();
   }

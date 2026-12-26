@@ -1,37 +1,67 @@
 <header class="page-heading">
   <div>
     <h1>ASIN imports<span class="gold-period">.</span></h1>
-    <p class="page-description">Look up Amazon products and storefront prices, or import a workbook of ASINs.</p>
+    <p class="page-description">
+      Look up Amazon products and storefront prices, or import a workbook of
+      ASINs.
+    </p>
   </div>
 </header>
 
 <section class="panel catalog-upload" aria-labelledby="catalog-upload-heading">
   <div class="panel-heading">
-    <h2 id="catalog-upload-heading">{{ browsing() ? 'Browse Amazon catalog' : 'Upload an ASIN workbook' }}</h2>
-    <button class="secondary-button" type="button" [disabled]="uploading() || !!acceptedJobId()" (click)="browsing.set(!browsing())">
-      {{ browsing() ? 'Upload a workbook' : 'Browse Amazon catalog' }}
+    <h2 id="catalog-upload-heading">
+      {{ browsing() ? "Browse Amazon catalog" : "Upload an ASIN workbook" }}
+    </h2>
+    <button
+      class="secondary-button"
+      type="button"
+      [disabled]="uploading() || !!acceptedJobId()"
+      (click)="browsing.set(!browsing())"
+    >
+      {{ browsing() ? "Upload a workbook" : "Browse Amazon catalog" }}
     </button>
   </div>
 
   @if (acceptedJobId(); as jobId) {
     <p class="catalog-help" role="status">Workbook accepted.</p>
-    <a class="primary-button" [routerLink]="['/asin-imports', jobId]">View import progress</a>
+    <a class="primary-button" [routerLink]="['/asin-imports', jobId]"
+      >View import progress</a
+    >
   } @else {
-    <fieldset [disabled]="uploading()" aria-label="Catalog account and marketplace">
+    <fieldset
+      [disabled]="uploading()"
+      aria-label="Catalog account and marketplace"
+    >
       <div class="form-grid">
         <div class="form-field">
           <label for="catalog-account">Vendor account</label>
-          <select id="catalog-account" name="accountId" [ngModel]="account()?.id ?? ''" (ngModelChange)="chooseAccount($event)" required>
+          <select
+            id="catalog-account"
+            name="accountId"
+            [ngModel]="account()?.id ?? ''"
+            (ngModelChange)="chooseAccount($event)"
+            required
+          >
             <option value="">Choose an active account</option>
             @for (vendor of accounts(); track vendor.id) {
-              <option [value]="vendor.id">{{ vendor.name || vendor.vendorCode || vendor.id }}@if (vendor.marketplaceName) { ({{ vendor.marketplaceName }}) }</option>
+              <option [value]="vendor.id">
+                {{ vendor.name || vendor.vendorCode || vendor.id }}
+                @if (vendor.marketplaceName) {
+                  ({{ vendor.marketplaceName }})
+                }
+              </option>
             }
           </select>
         </div>
         @if (marketplace(); as market) {
           <div class="form-field">
             <label for="catalog-marketplace">Marketplace</label>
-            <input id="catalog-marketplace" [value]="market.name + ' (' + market.code + ')'" readonly>
+            <input
+              id="catalog-marketplace"
+              [value]="market.name + ' (' + market.code + ')'"
+              readonly
+            />
           </div>
         }
       </div>
@@ -39,9 +69,16 @@
 
     @if (browsing()) {
       @if (account(); as vendor) {
-        @for (id of [vendor.id]; track id) { <app-catalog-browser [accountId]="id" [marketplace]="marketplaceCode()" /> }
+        @for (id of [vendor.id]; track id) {
+          <app-catalog-browser
+            [accountId]="id"
+            [marketplace]="marketplaceCode()"
+          />
+        }
       } @else {
-        <p class="catalog-help">Choose a vendor account to browse its marketplace.</p>
+        <p class="catalog-help">
+          Choose a vendor account to browse its marketplace.
+        </p>
       }
     }
 
@@ -49,19 +86,56 @@
       <fieldset [disabled]="uploading() || browsing()">
         <div class="form-field">
           <label for="asin-workbook">ASIN workbook (.xlsx)</label>
-          <input #workbook id="asin-workbook" type="file" accept=".xlsx" (change)="chooseFile($event)"
+          <input
+            #workbook
+            id="asin-workbook"
+            type="file"
+            accept=".xlsx"
+            (change)="chooseFile($event)"
             [attr.aria-invalid]="fileError() ? 'true' : null"
-            [attr.aria-describedby]="fileError() ? 'asin-workbook-help asin-workbook-error' : 'asin-workbook-help'">
-          <small id="asin-workbook-help">Use <strong>ASIN</strong> as the column header in the first populated row of each worksheet.
-            Format the column as text to keep leading zeros. Use one ASIN per cell, up to 20,000 rows per workbook (10 MiB maximum).</small>
-          @if (fileError()) { <p id="asin-workbook-error" class="inline-error catalog-error" role="alert">{{ fileError() }}</p> }
+            [attr.aria-describedby]="
+              fileError()
+                ? 'asin-workbook-help asin-workbook-error'
+                : 'asin-workbook-help'
+            "
+          />
+          <small id="asin-workbook-help"
+            >Use <strong>ASIN</strong> as the column header in the first
+            populated row of each worksheet. Format the column as text to keep
+            leading zeros. Use one ASIN per cell, up to 20,000 rows per workbook
+            (10 MiB maximum).</small
+          >
+          @if (fileError()) {
+            <p
+              id="asin-workbook-error"
+              class="inline-error catalog-error"
+              role="alert"
+            >
+              {{ fileError() }}
+            </p>
+          }
         </div>
-        @if (submitError()) { <p class="inline-error catalog-error" role="alert">{{ submitError() }}</p> }
-        <button class="primary-button mt-4" type="submit" [disabled]="!canSubmit()">
-          <app-icon name="upload" [size]="17" />{{ uploading() ? 'Uploading workbook…' : 'Start import' }}
+        @if (submitError()) {
+          <p class="inline-error catalog-error" role="alert">
+            {{ submitError() }}
+          </p>
+        }
+        <button
+          class="primary-button mt-4"
+          type="submit"
+          [disabled]="!canSubmit()"
+        >
+          <app-icon name="upload" [size]="17" />{{
+            uploading() ? "Uploading workbook…" : "Start import"
+          }}
         </button>
-        <p class="catalog-note"><app-icon name="info" [size]="17" />
-          <span>Each import checks storefront prices for matched ASINs. You can close this tab after upload and return to Your imports for progress and results.</span>
+        <p class="catalog-note">
+          <app-icon name="info" [size]="17" />
+          <span
+            >Each import checks storefront prices for matched ASINs. You can
+            close this tab after upload and return to Your imports for progress
+            and results.</span
+          >
         </p>
       </fieldset>
     </form>
@@ -70,5 +144,7 @@
 
 <app-catalog-import-history />
 @if (isAdmin() && account(); as vendor) {
-  @for (item of [vendor]; track item.id) { <app-account-access [account]="item" scope="catalog" /> }
+  @for (item of [vendor]; track item.id) {
+    <app-account-access [account]="item" scope="catalog" />
+  }
 }
